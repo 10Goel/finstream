@@ -31,13 +31,9 @@ def _timestamp(value: Any, field: str) -> datetime:
         raise ValueError(f"{field} must be a timestamp.")
 
     try:
-        parsed = datetime.fromisoformat(
-            value.replace("Z", "+00:00")
-        )
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError as exc:
-        raise ValueError(
-            f"{field} must be an ISO timestamp."
-        ) from exc
+        raise ValueError(f"{field} must be an ISO timestamp.") from exc
 
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise ValueError(f"{field} must contain a timezone.")
@@ -106,9 +102,7 @@ def normalize_alertmanager_alert(
             "endsAt",
         )
         if resolved_at < started_at:
-            raise ValueError(
-                "Resolution precedes alert start."
-            )
+            raise ValueError("Resolution precedes alert start.")
 
     annotations = alert.get("annotations", {})
     if not isinstance(annotations, dict):

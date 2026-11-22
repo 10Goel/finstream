@@ -43,9 +43,7 @@ def make_alert(
     ],
 )
 def test_service_down_mapping(job, service):
-    incident = normalize_alertmanager_alert(
-        make_alert(job=job)
-    )
+    incident = normalize_alertmanager_alert(make_alert(job=job))
 
     assert incident is not None
     assert incident.affected_service == service
@@ -66,9 +64,7 @@ def test_service_down_mapping(job, service):
     ],
 )
 def test_specific_alert_mapping(name, severity, service):
-    incident = normalize_alertmanager_alert(
-        make_alert(name=name, severity=severity)
-    )
+    incident = normalize_alertmanager_alert(make_alert(name=name, severity=severity))
 
     assert incident is not None
     assert incident.affected_service == service
@@ -79,9 +75,7 @@ def test_specific_alert_mapping(name, severity, service):
     ["finstream-ai-sre", "finstream-kafka", "unknown"],
 )
 def test_unsupported_jobs_are_ignored(job):
-    assert normalize_alertmanager_alert(
-        make_alert(job=job)
-    ) is None
+    assert normalize_alertmanager_alert(make_alert(job=job)) is None
 
 
 def test_unknown_alert_is_ignored():
@@ -90,9 +84,7 @@ def test_unknown_alert_is_ignored():
 
 
 def test_resolved_alert_preserves_resolution_time():
-    incident = normalize_alertmanager_alert(
-        make_alert(status="resolved")
-    )
+    incident = normalize_alertmanager_alert(make_alert(status="resolved"))
 
     assert incident is not None
     assert incident.alert_status is AlertStatus.RESOLVED
