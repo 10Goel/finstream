@@ -1,0 +1,160 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-sre-agent
+  namespace: finstream
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+
+  selector:
+    matchLabels:
+      app: ai-sre-agent
+
+  template:
+    metadata:
+      labels:
+        app: ai-sre-agent
+
+    spec:
+      serviceAccountName: ai-sre-agent
+      automountServiceAccountToken: true
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+
+      terminationGracePeriodSeconds: 30
+
+      containers:
+        - name: ai-sre-agent
+          image: finstream-ai-sre:dev
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 8010
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "384Mi"
+
+          env:
+            - name: PYTHONUNBUFFERED
+              value: "1"
+
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+
+            - name: FINSTREAM_REPOSITORY_ROOT
+              value: "/app"
+
+            - name: FINSTREAM_AI_SRE_MEMORY_DB
+              value: "/data/history.sqlite3"
+
+            - name: FINSTREAM_AI_SRE_WEBHOOK_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ai-sre-webhook-auth
+                  key: token
+
+            - name: FINSTREAM_AI_SRE_ALERT_INBOX_DB
+              value: "/data/alert-inbox.sqlite3"
+
+            - name: FINSTREAM_KUBERNETES_NAMESPACE
+              value: "finstream"
+
+            - name: FINSTREAM_KAFKA_BOOTSTRAP_SERVERS
+              value: "kafka:9092"
+
+            - name: FINSTREAM_PROMETHEUS_URL
+              value: "http://prometheus:9090"
+
+            - name: FINSTREAM_OLLAMA_URL
+              value: "http://host.docker.internal:11434"
+
+            - name: AI_SRE_POSTGRES_HOST
+              value: "postgres"
+
+            - name: AI_SRE_POSTGRES_PORT
+              value: "5432"
+
+            - name: AI_SRE_POSTGRES_DB
+              value: "finstream"
+
+            - name: AI_SRE_POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: ai-sre-postgres-secret
+                  key: POSTGRES_USER
+
+            - name: AI_SRE_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ai-sre-postgres-secret
+                  key: POSTGRES_PASSWORD
+
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 24
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 2
+            failureThreshold: 3
+
+          volumeMounts:
+            - name: memory
+              mountPath: /data
+
+      volumes:
+        - name: memory
+          persistentVolumeClaim:
+            claimName: ai-sre-memory-pvc
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-sre-agent
+  namespace: finstream
+spec:
+  type: ClusterIP
+  selector:
+    app: ai-sre-agent
+  ports:
+    - name: http
+      port: 8010
+      targetPort: http
+      protocol: TCP
