@@ -1,0 +1,105 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ai-sre-alert-worker-manual
+  namespace: finstream
+  labels:
+    app: ai-sre-alert-worker
+    component: manual-investigation
+spec:
+  suspend: true
+  parallelism: 1
+  completions: 1
+  backoffLimit: 0
+  activeDeadlineSeconds: 270
+  template:
+    metadata:
+      labels:
+        app: ai-sre-alert-worker
+    spec:
+      serviceAccountName: ai-sre-worker
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 30
+      containers:
+      - name: ai-sre-alert-worker
+        image: finstream-ai-sre:worker-candidate
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 384Mi
+        env:
+        - name: PYTHONUNBUFFERED
+          value: '1'
+        - name: PYTHONDONTWRITEBYTECODE
+          value: '1'
+        - name: FINSTREAM_REPOSITORY_ROOT
+          value: /app
+        - name: FINSTREAM_AI_SRE_MEMORY_DB
+          value: /data/history.sqlite3
+        - name: FINSTREAM_AI_SRE_WEBHOOK_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: ai-sre-webhook-auth
+              key: token
+        - name: FINSTREAM_AI_SRE_ALERT_INBOX_DB
+          value: /data/alert-inbox.sqlite3
+        - name: FINSTREAM_KUBERNETES_NAMESPACE
+          value: finstream
+        - name: FINSTREAM_KAFKA_BOOTSTRAP_SERVERS
+          value: kafka:9092
+        - name: FINSTREAM_PROMETHEUS_URL
+          value: http://prometheus:9090
+        - name: FINSTREAM_OLLAMA_URL
+          value: http://host.docker.internal:11434
+        - name: AI_SRE_POSTGRES_HOST
+          value: postgres
+        - name: AI_SRE_POSTGRES_PORT
+          value: '5432'
+        - name: AI_SRE_POSTGRES_DB
+          value: finstream
+        - name: AI_SRE_POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: ai-sre-postgres-secret
+              key: POSTGRES_USER
+        - name: AI_SRE_POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: ai-sre-postgres-secret
+              key: POSTGRES_PASSWORD
+        volumeMounts:
+        - name: memory
+          mountPath: /data
+        command:
+        - python
+        - -m
+        - services.ai_sre_agent.alert_worker_sigterm_cli
+        args:
+        - --max-items
+        - '1'
+        - --lease-seconds
+        - '300'
+        - --investigation-timeout-seconds
+        - '180'
+      volumes:
+      - name: memory
+        persistentVolumeClaim:
+          claimName: ai-sre-memory-pvc
+      restartPolicy: Never
