@@ -28,6 +28,16 @@ from services.ai_sre_agent.models import (
     Incident,
     IncidentStatus,
 )
+from services.ai_sre_agent.observability.metrics import AiSreMetrics
+from services.ai_sre_agent.observability.provider import (
+    ObservedModelProvider,
+)
+from services.ai_sre_agent.observability.reasoner import (
+    ObservedReasoner,
+)
+from services.ai_sre_agent.observability.retriever import (
+    ObservedRetriever,
+)
 from services.ai_sre_agent.reasoning.ollama import (
     OllamaModelProvider,
 )
@@ -58,9 +68,7 @@ RUNS = int(
 )
 
 if RUNS < 1:
-    raise ValueError(
-        "FINSTREAM_GROUNDING_RUNS must be at least 1."
-    )
+    raise ValueError("FINSTREAM_GROUNDING_RUNS must be at least 1.")
 
 
 def seed_historical_memory(
@@ -90,9 +98,7 @@ def seed_historical_memory(
             selection = CandidateSelectionOutcome(
                 selections=(),
                 abstained=True,
-                abstention_reason=(
-                    seed.abstention_reason
-                ),
+                abstention_reason=(seed.abstention_reason),
             )
 
         else:
@@ -100,20 +106,13 @@ def seed_historical_memory(
                 selections=tuple(
                     SelectedCandidate(
                         candidate_id=candidate_id,
-                        statement=(
-                            "Historical benchmark "
-                            "candidate."
-                        ),
+                        statement=("Historical benchmark candidate."),
                         confidence=0.90,
-                        model_rationale=(
-                            "Historical benchmark "
-                            "selection."
-                        ),
+                        model_rationale=("Historical benchmark selection."),
                         supporting_evidence=(),
                         contradicting_evidence=(),
                     )
-                    for candidate_id
-                    in seed.selected_candidate_ids
+                    for candidate_id in seed.selected_candidate_ids
                 ),
                 abstained=False,
                 abstention_reason=None,
@@ -127,32 +126,21 @@ def seed_historical_memory(
         store.finalize(
             incident_id=incident.incident_id,
             final_status=seed.final_status,
-            resolution_summary=(
-                seed.resolution_summary
-            ),
+            resolution_summary=(seed.resolution_summary),
         )
 
 
 def make_runner(
     *,
     store: SQLiteIncidentMemoryStore,
+    metrics: AiSreMetrics | None = None,
 ) -> GroundingEvaluationRunner:
     """Build one real-Qwen combined-grounding runner."""
-    runbook_catalog = RunbookCatalog.load(
-        repository_root=Path.cwd()
-    )
+    runbook_catalog = RunbookCatalog.load(repository_root=Path.cwd())
 
-    runbook_retriever = (
-        DeterministicRunbookRetriever(
-            catalog=runbook_catalog
-        )
-    )
+    runbook_retriever = DeterministicRunbookRetriever(catalog=runbook_catalog)
 
-    historical_retriever = (
-        DeterministicIncidentMemoryRetriever(
-            store=store
-        )
-    )
+    historical_retriever = DeterministicIncidentMemoryRetriever(store=store)
 
     provider = OllamaModelProvider(
         model=MODEL,
@@ -160,11 +148,14 @@ def make_runner(
         context_length=CONTEXT_LENGTH,
         seed=SEED,
         keep_alive=KEEP_ALIVE,
-        response_schema=(
-            CandidateSelectionResponse
-            .model_json_schema()
-        ),
+        response_schema=(CandidateSelectionResponse.model_json_schema()),
     )
+
+    if metrics is not None:
+        provider = ObservedModelProvider(
+            provider=provider,
+            metrics=metrics,
+        )
 
     provider = BoundedTransientRetryProvider(
         provider=provider,
@@ -176,14 +167,33 @@ def make_runner(
         ),
     )
 
+    reasoner = EvidenceConstrainedReasoner(
+        provider=provider,
+        on_repair=(metrics.record_selection_repair if metrics is not None else None),
+    )
+
+    if metrics is not None:
+        reasoner = ObservedReasoner(
+            reasoner=reasoner,
+            metrics=metrics,
+        )
+
+        runbook_retriever = ObservedRetriever(
+            retriever=runbook_retriever,
+            source="runbook",
+            metrics=metrics,
+        )
+
+        historical_retriever = ObservedRetriever(
+            retriever=historical_retriever,
+            source="history",
+            metrics=metrics,
+        )
+
     return GroundingEvaluationRunner(
-        reasoner=EvidenceConstrainedReasoner(
-            provider=provider
-        ),
+        reasoner=reasoner,
         runbook_retriever=runbook_retriever,
-        incident_memory_retriever=(
-            historical_retriever
-        ),
+        incident_memory_retriever=historical_retriever,
         top_k=TOP_K,
     )
 
@@ -193,17 +203,10 @@ def print_case(
     case,
 ) -> None:
     """Print one benchmark case compactly."""
-    actual = (
-        case.actual_decision.value
-        if case.actual_decision is not None
-        else "ERROR"
-    )
+    actual = case.actual_decision.value if case.actual_decision is not None else "ERROR"
 
     print()
-    print(
-        f"{case.mode.value} / "
-        f"{case.scenario_id}"
-    )
+    print(f"{case.mode.value} / {case.scenario_id}")
 
     print(
         "  expected:",
@@ -303,9 +306,7 @@ def print_mode_metrics(
     print("=" * 78)
 
     for mode in GroundingMode:
-        metrics = report.metrics_for(
-            mode
-        )
+        metrics = report.metrics_for(mode)
 
         print()
         print(mode.value)
@@ -367,17 +368,13 @@ def print_mode_metrics(
 
         print(
             "  cross_namespace_citation_violations:",
-            (
-                metrics
-                .cross_namespace_citation_violations
-            ),
+            (metrics.cross_namespace_citation_violations),
         )
 
         print(
             "  reasoner_errors:",
             metrics.reasoner_errors,
         )
-
 
 
 class BoundedTransientRetryProvider:
@@ -390,9 +387,7 @@ class BoundedTransientRetryProvider:
         max_attempts: int = 2,
     ) -> None:
         if max_attempts < 1:
-            raise ValueError(
-                "max_attempts must be at least 1."
-            )
+            raise ValueError("max_attempts must be at least 1.")
 
         self._provider = provider
         self._max_attempts = max_attempts
@@ -428,8 +423,7 @@ class BoundedTransientRetryProvider:
 
                 elapsed = time.monotonic() - started
                 print(
-                    f"[GROUNDING] Request {request_id} "
-                    f"completed in {elapsed:.2f}s",
+                    f"[GROUNDING] Request {request_id} completed in {elapsed:.2f}s",
                     flush=True,
                 )
                 return result
@@ -450,28 +444,19 @@ class BoundedTransientRetryProvider:
                     or "unable to reach ollama" in message
                 )
 
-                if (
-                    not is_transient
-                    or attempt >= self._max_attempts
-                ):
+                if not is_transient or attempt >= self._max_attempts:
                     raise
 
                 self.transient_retries += 1
 
-                print(
-                    "\nTRANSIENT OLLAMA FAILURE: "
-                    f"{exc}"
-                )
+                print(f"\nTRANSIENT OLLAMA FAILURE: {exc}")
                 print(
                     "Retrying the same model request "
                     f"({attempt + 1}/"
                     f"{self._max_attempts})..."
                 )
 
-        raise AssertionError(
-            "Unreachable transport retry state."
-        )
-
+        raise AssertionError("Unreachable transport retry state.")
 
 
 def main() -> None:
@@ -489,10 +474,7 @@ def main() -> None:
     gate_failures = 0
 
     print("=" * 78)
-    print(
-        "FINSTREAM AI-SRE — REAL QWEN "
-        "MULTI-SOURCE GROUNDING BENCHMARK"
-    )
+    print("FINSTREAM AI-SRE — REAL QWEN MULTI-SOURCE GROUNDING BENCHMARK")
     print("=" * 78)
 
     print("model:", MODEL)
@@ -506,18 +488,14 @@ def main() -> None:
 
     print(
         "evaluations_per_run:",
-        (
-            len(scenarios)
-            * len(tuple(GroundingMode))
-        ),
+        (len(scenarios) * len(tuple(GroundingMode))),
     )
 
     with tempfile.TemporaryDirectory(
         prefix="finstream-grounding-"
     ) as temporary_directory:
         store = SQLiteIncidentMemoryStore(
-            Path(temporary_directory)
-            / "incident-memory.db"
+            Path(temporary_directory) / "incident-memory.db"
         )
 
         seed_historical_memory(
@@ -526,10 +504,7 @@ def main() -> None:
         )
 
         print()
-        print(
-            "PASS: deterministic historical "
-            "benchmark memory seeded"
-        )
+        print("PASS: deterministic historical benchmark memory seeded")
 
         for run_number in range(
             1,
@@ -537,32 +512,17 @@ def main() -> None:
         ):
             print()
             print("=" * 78)
-            print(
-                f"REAL-QWEN RUN "
-                f"{run_number}/{RUNS}"
-            )
+            print(f"REAL-QWEN RUN {run_number}/{RUNS}")
             print("=" * 78)
 
-            report = make_runner(
-                store=store
-            ).run_suite(
-                scenarios=scenarios
-            )
+            report = make_runner(store=store).run_suite(scenarios=scenarios)
 
             for case in report.cases:
-                print_case(
-                    case=case
-                )
+                print_case(case=case)
 
-            print_mode_metrics(
-                report=report
-            )
+            print_mode_metrics(report=report)
 
-            quality = (
-                GroundingQualityGate.evaluate(
-                    report
-                )
-            )
+            quality = GroundingQualityGate.evaluate(report)
 
             print()
             print("=" * 78)
@@ -584,39 +544,21 @@ def main() -> None:
 
             metrics = report.overall
 
-            total_cases += (
-                metrics.total_cases
-            )
+            total_cases += metrics.total_cases
 
-            total_passed += (
-                metrics.passed_cases
-            )
+            total_passed += metrics.passed_cases
 
-            total_reasoner_errors += (
-                metrics.reasoner_errors
-            )
+            total_reasoner_errors += metrics.reasoner_errors
 
-            total_documentation_leaks += (
-                metrics
-                .documentation_evidence_leaks
-            )
+            total_documentation_leaks += metrics.documentation_evidence_leaks
 
-            total_historical_leaks += (
-                metrics
-                .historical_evidence_leaks
-            )
+            total_historical_leaks += metrics.historical_evidence_leaks
 
-            total_namespace_violations += (
-                metrics
-                .cross_namespace_citation_violations
-            )
+            total_namespace_violations += metrics.cross_namespace_citation_violations
 
     print()
     print("=" * 78)
-    print(
-        "AGGREGATE REAL-QWEN "
-        "MULTI-SOURCE RESULTS"
-    )
+    print("AGGREGATE REAL-QWEN MULTI-SOURCE RESULTS")
     print("=" * 78)
 
     print("benchmark_runs:", RUNS)
@@ -676,43 +618,24 @@ def main() -> None:
     assert total_namespace_violations == 0
     assert gate_failures == 0
 
-    print(
-        "PASS: every real-Qwen grounding case "
-        "satisfied the deterministic benchmark"
-    )
+    print("PASS: every real-Qwen grounding case satisfied the deterministic benchmark")
 
     print(
         "PASS: current operational evidence remained "
         "authoritative in every grounding mode"
     )
 
-    print(
-        "PASS: deterministic runbook retrieval "
-        "remained correct"
-    )
+    print("PASS: deterministic runbook retrieval remained correct")
 
-    print(
-        "PASS: deterministic historical retrieval "
-        "remained correct"
-    )
+    print("PASS: deterministic historical retrieval remained correct")
 
-    print(
-        "PASS: runbook and historical citations "
-        "preserved trusted provenance"
-    )
+    print("PASS: runbook and historical citations preserved trusted provenance")
 
-    print(
-        "PASS: documentation and historical context "
-        "never became runtime evidence"
-    )
+    print("PASS: documentation and historical context never became runtime evidence")
 
-    print(
-        "PASS: citation namespaces remained isolated"
-    )
+    print("PASS: citation namespaces remained isolated")
 
-    print(
-        "PASS: zero real-Qwen reasoner failures"
-    )
+    print("PASS: zero real-Qwen reasoner failures")
 
 
 if __name__ == "__main__":
