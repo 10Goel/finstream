@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol, Self
 
@@ -237,21 +239,15 @@ class CandidateSelectionError(RuntimeError):
     """Base failure for constrained candidate selection."""
 
 
-class CandidateSelectionProviderError(
-    CandidateSelectionError
-):
+class CandidateSelectionProviderError(CandidateSelectionError):
     """The model provider failed during candidate selection."""
 
 
-class CandidateSelectionOutputError(
-    CandidateSelectionError
-):
+class CandidateSelectionOutputError(CandidateSelectionError):
     """The model returned an invalid candidate selection."""
 
 
-class CandidateSelectionContextError(
-    CandidateSelectionError
-):
+class CandidateSelectionContextError(CandidateSelectionError):
     """Documentation context violated the RAG trust contract."""
 
 
@@ -305,59 +301,35 @@ class CandidateDecision(BaseModel):
         ),
     )
 
-    @field_validator(
-        "documentation_context_ids"
-    )
+    @field_validator("documentation_context_ids")
     @classmethod
     def _documentation_context_ids_must_be_valid(
         cls,
         values: list[str],
     ) -> list[str]:
-        normalized = [
-            value.strip()
-            for value in values
-        ]
+        normalized = [value.strip() for value in values]
 
-        if any(
-            not value
-            for value in normalized
-        ):
-            raise ValueError(
-                "Documentation context IDs must not be blank."
-            )
+        if any(not value for value in normalized):
+            raise ValueError("Documentation context IDs must not be blank.")
 
         if len(normalized) != len(set(normalized)):
-            raise ValueError(
-                "Documentation context IDs must be unique."
-            )
+            raise ValueError("Documentation context IDs must be unique.")
 
         return normalized
 
-    @field_validator(
-        "historical_context_ids"
-    )
+    @field_validator("historical_context_ids")
     @classmethod
     def _historical_context_ids_must_be_valid(
         cls,
         values: list[str],
     ) -> list[str]:
-        normalized = [
-            value.strip()
-            for value in values
-        ]
+        normalized = [value.strip() for value in values]
 
-        if any(
-            not value
-            for value in normalized
-        ):
-            raise ValueError(
-                "Historical context IDs must not be blank."
-            )
+        if any(not value for value in normalized):
+            raise ValueError("Historical context IDs must not be blank.")
 
         if len(normalized) != len(set(normalized)):
-            raise ValueError(
-                "Historical context IDs must be unique."
-            )
+            raise ValueError("Historical context IDs must be unique.")
 
         return normalized
 
@@ -375,10 +347,7 @@ class CandidateDecision(BaseModel):
             )
         )
 
-        if (
-            documentation_claimed
-            and not self.documentation_context_ids
-        ):
+        if documentation_claimed and not self.documentation_context_ids:
             raise ValueError(
                 "An explanation that references documentation "
                 "or a runbook must include at least one "
@@ -397,10 +366,7 @@ class CandidateDecision(BaseModel):
             )
         )
 
-        if (
-            historical_claimed
-            and not self.historical_context_ids
-        ):
+        if historical_claimed and not self.historical_context_ids:
             raise ValueError(
                 "An explanation that references historical "
                 "incident context must include at least one "
@@ -455,15 +421,11 @@ class CandidateSelectionResponse(BaseModel):
         cls,
         selections: list[CandidateDecision],
     ) -> list[CandidateDecision]:
-        ids = [
-            item.candidate_id
-            for item in selections
-        ]
+        ids = [item.candidate_id for item in selections]
 
         if len(ids) != len(set(ids)):
             raise ValueError(
-                "Candidate selections must not contain "
-                "duplicate candidate IDs."
+                "Candidate selections must not contain duplicate candidate IDs."
             )
 
         return selections
@@ -475,28 +437,24 @@ class CandidateSelectionResponse(BaseModel):
         if self.abstain:
             if self.selections:
                 raise ValueError(
-                    "An abstaining response cannot contain "
-                    "candidate selections."
+                    "An abstaining response cannot contain candidate selections."
                 )
 
             if not self.abstention_reason:
                 raise ValueError(
-                    "An abstaining response requires an "
-                    "abstention reason."
+                    "An abstaining response requires an abstention reason."
                 )
 
             return self
 
         if not self.selections:
             raise ValueError(
-                "A non-abstaining response requires at least "
-                "one candidate selection."
+                "A non-abstaining response requires at least one candidate selection."
             )
 
         if self.abstention_reason is not None:
             raise ValueError(
-                "A non-abstaining response must not include "
-                "an abstention reason."
+                "A non-abstaining response must not include an abstention reason."
             )
 
         return self
@@ -540,15 +498,9 @@ class SelectedCandidate:
     model_rationale: str
     supporting_evidence: tuple[str, ...]
     contradicting_evidence: tuple[str, ...]
-    runbook_citations: tuple[
-        RunbookCitation,
-        ...
-    ] = ()
+    runbook_citations: tuple[RunbookCitation, ...] = ()
 
-    historical_incident_citations: tuple[
-        HistoricalIncidentCitation,
-        ...
-    ] = ()
+    historical_incident_citations: tuple[HistoricalIncidentCitation, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -567,8 +519,10 @@ class EvidenceConstrainedReasoner:
         self,
         *,
         provider: _Provider,
+        on_repair: Callable[[], None] | None = None,
     ) -> None:
         self._provider = provider
+        self._on_repair = on_repair
 
     @staticmethod
     def _validate_documentation_context(
@@ -580,17 +534,12 @@ class EvidenceConstrainedReasoner:
         for item in documentation_context:
             if item.source is not EvidenceSource.RUNBOOK:
                 raise CandidateSelectionContextError(
-                    "Documentation context must use "
-                    "EvidenceSource.RUNBOOK."
+                    "Documentation context must use EvidenceSource.RUNBOOK."
                 )
 
-            if (
-                item.trust_level
-                is not EvidenceTrustLevel.DOCUMENTATION_CONTEXT
-            ):
+            if item.trust_level is not EvidenceTrustLevel.DOCUMENTATION_CONTEXT:
                 raise CandidateSelectionContextError(
-                    "Runbook context must use "
-                    "DOCUMENTATION_CONTEXT trust."
+                    "Runbook context must use DOCUMENTATION_CONTEXT trust."
                 )
 
             if item.tool != "retrieve_approved_runbook":
@@ -610,59 +559,38 @@ class EvidenceConstrainedReasoner:
                 "content",
             }
 
-            missing = (
-                required_metadata
-                - set(item.metadata)
-            )
+            missing = required_metadata - set(item.metadata)
 
             if missing:
                 raise CandidateSelectionContextError(
                     "Runbook context is missing provenance "
-                    "metadata: "
-                    + ", ".join(sorted(missing))
+                    "metadata: " + ", ".join(sorted(missing))
                 )
 
-            content = item.metadata.get(
-                "content"
-            )
+            content = item.metadata.get("content")
 
-            if (
-                not isinstance(content, str)
-                or not content.strip()
-            ):
+            if not isinstance(content, str) or not content.strip():
                 raise CandidateSelectionContextError(
                     "Runbook context content must not be blank."
                 )
 
-            sha256 = item.metadata.get(
-                "sha256"
-            )
+            sha256 = item.metadata.get("sha256")
 
             if (
                 not isinstance(sha256, str)
                 or len(sha256) != 64
                 or sha256 != sha256.lower()
-                or any(
-                    character not in "0123456789abcdef"
-                    for character in sha256
-                )
+                or any(character not in "0123456789abcdef" for character in sha256)
             ):
                 raise CandidateSelectionContextError(
-                    "Runbook context requires a valid "
-                    "lowercase SHA-256 digest."
+                    "Runbook context requires a valid lowercase SHA-256 digest."
                 )
 
-            runbook_id = item.metadata.get(
-                "runbook_id"
-            )
+            runbook_id = item.metadata.get("runbook_id")
 
-            if (
-                not isinstance(runbook_id, str)
-                or not runbook_id.startswith("RB-")
-            ):
+            if not isinstance(runbook_id, str) or not runbook_id.startswith("RB-"):
                 raise CandidateSelectionContextError(
-                    "Runbook context requires a valid "
-                    "FinStream runbook ID."
+                    "Runbook context requires a valid FinStream runbook ID."
                 )
 
             for field in (
@@ -671,18 +599,12 @@ class EvidenceConstrainedReasoner:
             ):
                 value = item.metadata.get(field)
 
-                if (
-                    not isinstance(value, str)
-                    or not value.strip()
-                ):
+                if not isinstance(value, str) or not value.strip():
                     raise CandidateSelectionContextError(
-                        "Runbook context contains invalid "
-                        f"'{field}' provenance."
+                        f"Runbook context contains invalid '{field}' provenance."
                     )
 
-            runbook_path = item.metadata.get(
-                "path"
-            )
+            runbook_path = item.metadata.get("path")
 
             if (
                 not isinstance(runbook_path, str)
@@ -695,27 +617,18 @@ class EvidenceConstrainedReasoner:
                     "Runbook context contains an unsafe path."
                 )
 
-            expected_reference = (
-                f"docs/runbooks/{runbook_path}"
-            )
+            expected_reference = f"docs/runbooks/{runbook_path}"
 
             if item.raw_reference != expected_reference:
                 raise CandidateSelectionContextError(
-                    "Runbook raw reference does not match "
-                    "trusted provenance."
+                    "Runbook raw reference does not match trusted provenance."
                 )
 
-            retrieval_score = item.metadata.get(
-                "retrieval_score"
-            )
+            retrieval_score = item.metadata.get("retrieval_score")
 
-            if (
-                type(retrieval_score) is not int
-                or retrieval_score < 0
-            ):
+            if type(retrieval_score) is not int or retrieval_score < 0:
                 raise CandidateSelectionContextError(
-                    "Runbook retrieval score must be a "
-                    "non-negative integer."
+                    "Runbook retrieval score must be a non-negative integer."
                 )
 
             for field in (
@@ -724,22 +637,14 @@ class EvidenceConstrainedReasoner:
             ):
                 value = item.metadata.get(field)
 
-                if (
-                    not isinstance(value, list)
-                    or any(
-                        not isinstance(entry, str)
-                        or not entry.strip()
-                        for entry in value
-                    )
+                if not isinstance(value, list) or any(
+                    not isinstance(entry, str) or not entry.strip() for entry in value
                 ):
                     raise CandidateSelectionContextError(
-                        "Runbook context contains invalid "
-                        f"'{field}' provenance."
+                        f"Runbook context contains invalid '{field}' provenance."
                     )
 
-            context_ids.append(
-                item.evidence_id
-            )
+            context_ids.append(item.evidence_id)
 
         if len(context_ids) != len(set(context_ids)):
             raise CandidateSelectionContextError(
@@ -790,35 +695,25 @@ class EvidenceConstrainedReasoner:
             if missing:
                 raise CandidateSelectionContextError(
                     "Historical context is missing required "
-                    "fields: "
-                    + ", ".join(sorted(missing))
+                    "fields: " + ", ".join(sorted(missing))
                 )
 
             if payload["context_id"] != item.context_id:
                 raise CandidateSelectionContextError(
-                    "Historical context ID does not match "
-                    "trusted context identity."
+                    "Historical context ID does not match trusted context identity."
                 )
 
             if payload["source"] != "incident_memory":
                 raise CandidateSelectionContextError(
-                    "Historical context must originate from "
-                    "incident_memory."
+                    "Historical context must originate from incident_memory."
                 )
 
-            if (
-                payload["trust_domain"]
-                != "HISTORICAL_CONTEXT"
-            ):
+            if payload["trust_domain"] != "HISTORICAL_CONTEXT":
                 raise CandidateSelectionContextError(
-                    "Historical context has an invalid "
-                    "trust domain."
+                    "Historical context has an invalid trust domain."
                 )
 
-            if (
-                payload["authority"]
-                != "HISTORICAL_REFERENCE_ONLY"
-            ):
+            if payload["authority"] != "HISTORICAL_REFERENCE_ONLY":
                 raise CandidateSelectionContextError(
                     "Historical context has invalid authority."
                 )
@@ -836,28 +731,29 @@ class EvidenceConstrainedReasoner:
                         f"forbidden authority: {field}"
                     )
 
-            if not isinstance(
-                payload["memory_id"],
-                str,
-            ) or not payload["memory_id"].strip():
+            if (
+                not isinstance(
+                    payload["memory_id"],
+                    str,
+                )
+                or not payload["memory_id"].strip()
+            ):
                 raise CandidateSelectionContextError(
                     "Historical context requires a memory ID."
                 )
 
-            if not isinstance(
-                payload["historical_incident_id"],
-                str,
-            ) or not payload[
-                "historical_incident_id"
-            ].strip():
+            if (
+                not isinstance(
+                    payload["historical_incident_id"],
+                    str,
+                )
+                or not payload["historical_incident_id"].strip()
+            ):
                 raise CandidateSelectionContextError(
-                    "Historical context requires a historical "
-                    "incident ID."
+                    "Historical context requires a historical incident ID."
                 )
 
-            resolution = payload[
-                "resolution_summary"
-            ]
+            resolution = payload["resolution_summary"]
 
             if (
                 not isinstance(resolution, str)
@@ -869,36 +765,24 @@ class EvidenceConstrainedReasoner:
                     "the bounded context contract."
                 )
 
-            historical_summary = payload[
-                "historical_summary"
-            ]
+            historical_summary = payload["historical_summary"]
 
-            if (
-                historical_summary is not None
-                and (
-                    not isinstance(
-                        historical_summary,
-                        str,
-                    )
-                    or len(historical_summary) > 600
+            if historical_summary is not None and (
+                not isinstance(
+                    historical_summary,
+                    str,
                 )
+                or len(historical_summary) > 600
             ):
                 raise CandidateSelectionContextError(
-                    "Historical summary violates the bounded "
-                    "context contract."
+                    "Historical summary violates the bounded context contract."
                 )
 
-            retrieval_score = payload[
-                "retrieval_score"
-            ]
+            retrieval_score = payload["retrieval_score"]
 
-            if (
-                type(retrieval_score) is not int
-                or retrieval_score < 0
-            ):
+            if type(retrieval_score) is not int or retrieval_score < 0:
                 raise CandidateSelectionContextError(
-                    "Historical retrieval score must be a "
-                    "non-negative integer."
+                    "Historical retrieval score must be a non-negative integer."
                 )
 
             for field in (
@@ -909,22 +793,14 @@ class EvidenceConstrainedReasoner:
             ):
                 value = payload[field]
 
-                if (
-                    not isinstance(value, list)
-                    or any(
-                        not isinstance(entry, str)
-                        or not entry.strip()
-                        for entry in value
-                    )
+                if not isinstance(value, list) or any(
+                    not isinstance(entry, str) or not entry.strip() for entry in value
                 ):
                     raise CandidateSelectionContextError(
-                        "Historical context contains invalid "
-                        f"'{field}'."
+                        f"Historical context contains invalid '{field}'."
                     )
 
-            context_ids.append(
-                item.context_id
-            )
+            context_ids.append(item.context_id)
 
         if len(context_ids) != len(set(context_ids)):
             raise CandidateSelectionContextError(
@@ -935,9 +811,7 @@ class EvidenceConstrainedReasoner:
     def _historical_payload(
         item: _HistoricalContext,
     ) -> dict[str, object]:
-        return dict(
-            item.as_payload()
-        )
+        return dict(item.as_payload())
 
     @staticmethod
     def _documentation_payload(
@@ -960,15 +834,9 @@ class EvidenceConstrainedReasoner:
             "version": metadata["version"],
             "sha256": metadata["sha256"],
             "path": metadata["path"],
-            "retrieval_score": metadata[
-                "retrieval_score"
-            ],
-            "matched_terms": metadata[
-                "matched_terms"
-            ],
-            "retrieval_reasons": metadata[
-                "retrieval_reasons"
-            ],
+            "retrieval_score": metadata["retrieval_score"],
+            "matched_terms": metadata["matched_terms"],
+            "retrieval_reasons": metadata["retrieval_reasons"],
             "content": metadata["content"],
         }
 
@@ -979,15 +847,9 @@ class EvidenceConstrainedReasoner:
         return {
             "candidate_id": candidate.candidate_id,
             "statement": candidate.statement,
-            "supporting_evidence": list(
-                candidate.supporting_evidence
-            ),
-            "contradicting_evidence": list(
-                candidate.contradicting_evidence
-            ),
-            "confidence_ceiling": (
-                candidate.confidence_ceiling
-            ),
+            "supporting_evidence": list(candidate.supporting_evidence),
+            "contradicting_evidence": list(candidate.contradicting_evidence),
+            "confidence_ceiling": (candidate.confidence_ceiling),
         }
 
     @classmethod
@@ -1002,15 +864,9 @@ class EvidenceConstrainedReasoner:
         ] = (),
     ) -> dict[str, object]:
         payload: dict[str, object] = {
-            "affected_service": (
-                constraints.affected_service
-            ),
-            "observed_conditions": list(
-                constraints.observed_conditions
-            ),
-            "ruled_out_subsystems": list(
-                constraints.ruled_out_subsystems
-            ),
+            "affected_service": (constraints.affected_service),
+            "observed_conditions": list(constraints.observed_conditions),
+            "ruled_out_subsystems": list(constraints.ruled_out_subsystems),
             "candidates": [
                 cls._candidate_payload(candidate)
                 for candidate in constraints.candidates
@@ -1019,14 +875,12 @@ class EvidenceConstrainedReasoner:
 
         if documentation_context:
             payload["documentation_context"] = [
-                cls._documentation_payload(item)
-                for item in documentation_context
+                cls._documentation_payload(item) for item in documentation_context
             ]
 
         if historical_context:
             payload["historical_context"] = [
-                cls._historical_payload(item)
-                for item in historical_context
+                cls._historical_payload(item) for item in historical_context
             ]
 
         return payload
@@ -1035,10 +889,7 @@ class EvidenceConstrainedReasoner:
     def _documentation_index(
         documentation_context: tuple[Evidence, ...],
     ) -> dict[str, Evidence]:
-        return {
-            item.evidence_id: item
-            for item in documentation_context
-        }
+        return {item.evidence_id: item for item in documentation_context}
 
     @staticmethod
     def _bind_runbook_citations(
@@ -1048,17 +899,12 @@ class EvidenceConstrainedReasoner:
     ) -> tuple[RunbookCitation, ...]:
         citations: list[RunbookCitation] = []
 
-        for context_id in (
-            decision.documentation_context_ids
-        ):
-            item = documentation_index.get(
-                context_id
-            )
+        for context_id in decision.documentation_context_ids:
+            item = documentation_index.get(context_id)
 
             if item is None:
                 raise CandidateSelectionOutputError(
-                    "Model cited an unknown documentation "
-                    f"context ID: {context_id}"
+                    f"Model cited an unknown documentation context ID: {context_id}"
                 )
 
             metadata = item.metadata
@@ -1066,27 +912,13 @@ class EvidenceConstrainedReasoner:
             citations.append(
                 RunbookCitation(
                     context_id=item.evidence_id,
-                    runbook_id=str(
-                        metadata["runbook_id"]
-                    ),
-                    title=str(
-                        metadata["title"]
-                    ),
-                    version=str(
-                        metadata["version"]
-                    ),
-                    sha256=str(
-                        metadata["sha256"]
-                    ),
-                    path=str(
-                        metadata["path"]
-                    ),
-                    raw_reference=(
-                        item.raw_reference or ""
-                    ),
-                    retrieval_score=int(
-                        metadata["retrieval_score"]
-                    ),
+                    runbook_id=str(metadata["runbook_id"]),
+                    title=str(metadata["title"]),
+                    version=str(metadata["version"]),
+                    sha256=str(metadata["sha256"]),
+                    path=str(metadata["path"]),
+                    raw_reference=(item.raw_reference or ""),
+                    retrieval_score=int(metadata["retrieval_score"]),
                 )
             )
 
@@ -1099,12 +931,7 @@ class EvidenceConstrainedReasoner:
             ...,
         ],
     ) -> dict[str, dict[str, object]]:
-        return {
-            item.context_id: dict(
-                item.as_payload()
-            )
-            for item in historical_context
-        }
+        return {item.context_id: dict(item.as_payload()) for item in historical_context}
 
     @staticmethod
     def _bind_historical_citations(
@@ -1118,57 +945,30 @@ class EvidenceConstrainedReasoner:
         HistoricalIncidentCitation,
         ...,
     ]:
-        citations: list[
-            HistoricalIncidentCitation
-        ] = []
+        citations: list[HistoricalIncidentCitation] = []
 
-        for context_id in (
-            decision.historical_context_ids
-        ):
-            payload = historical_index.get(
-                context_id
-            )
+        for context_id in decision.historical_context_ids:
+            payload = historical_index.get(context_id)
 
             if payload is None:
                 raise CandidateSelectionOutputError(
-                    "Model cited an unknown historical "
-                    f"context ID: {context_id}"
+                    f"Model cited an unknown historical context ID: {context_id}"
                 )
 
             citations.append(
                 HistoricalIncidentCitation(
                     context_id=context_id,
-                    memory_id=str(
-                        payload["memory_id"]
-                    ),
-                    historical_incident_id=str(
-                        payload[
-                            "historical_incident_id"
-                        ]
-                    ),
-                    alert_name=str(
-                        payload["alert_name"]
-                    ),
+                    memory_id=str(payload["memory_id"]),
+                    historical_incident_id=str(payload["historical_incident_id"]),
+                    alert_name=str(payload["alert_name"]),
                     affected_service=(
-                        str(
-                            payload[
-                                "affected_service"
-                            ]
-                        )
-                        if payload[
-                            "affected_service"
-                        ] is not None
+                        str(payload["affected_service"])
+                        if payload["affected_service"] is not None
                         else None
                     ),
-                    final_status=str(
-                        payload["final_status"]
-                    ),
-                    finalized_at=str(
-                        payload["finalized_at"]
-                    ),
-                    retrieval_score=int(
-                        payload["retrieval_score"]
-                    ),
+                    final_status=str(payload["final_status"]),
+                    finalized_at=str(payload["finalized_at"]),
+                    retrieval_score=int(payload["retrieval_score"]),
                 )
             )
 
@@ -1179,8 +979,7 @@ class EvidenceConstrainedReasoner:
         constraints: ReasoningConstraints,
     ) -> dict[str, CandidateHypothesis]:
         return {
-            candidate.candidate_id: candidate
-            for candidate in constraints.candidates
+            candidate.candidate_id: candidate for candidate in constraints.candidates
         }
 
     def select(
@@ -1198,19 +997,11 @@ class EvidenceConstrainedReasoner:
             documentation_context=documentation_context
         )
 
-        self._validate_historical_context(
-            historical_context=historical_context
-        )
+        self._validate_historical_context(historical_context=historical_context)
 
-        documentation_ids = {
-            item.evidence_id
-            for item in documentation_context
-        }
+        documentation_ids = {item.evidence_id for item in documentation_context}
 
-        historical_ids = {
-            item.context_id
-            for item in historical_context
-        }
+        historical_ids = {item.context_id for item in historical_context}
 
         if documentation_ids & historical_ids:
             raise CandidateSelectionContextError(
@@ -1223,8 +1014,7 @@ class EvidenceConstrainedReasoner:
                 selections=(),
                 abstained=True,
                 abstention_reason=(
-                    "No deterministic candidate hypotheses "
-                    "were available."
+                    "No deterministic candidate hypotheses were available."
                 ),
             )
 
@@ -1274,17 +1064,21 @@ class EvidenceConstrainedReasoner:
             system_prompt = _SELECTION_SYSTEM_PROMPT
 
             if attempt >= 1:
+                if self._on_repair is not None:
+                    try:
+                        self._on_repair()
+                    except Exception:
+                        logging.getLogger(__name__).warning(
+                            "AI-SRE repair telemetry callback failed.",
+                            exc_info=True,
+                        )
+
                 system_prompt = (
-                    _SELECTION_SYSTEM_PROMPT
-                    + "\n\n"
-                    + _SELECTION_REPAIR_PROMPT
+                    _SELECTION_SYSTEM_PROMPT + "\n\n" + _SELECTION_REPAIR_PROMPT
                 )
 
                 if repair_context is not None:
-                    system_prompt += (
-                        "\n\n"
-                        + repair_context
-                    )
+                    system_prompt += "\n\n" + repair_context
 
             try:
                 raw_response = self._provider.generate(
@@ -1293,14 +1087,11 @@ class EvidenceConstrainedReasoner:
                 )
             except ModelProviderError as exc:
                 raise CandidateSelectionProviderError(
-                    "Candidate-selection provider failed: "
-                    f"{exc}"
+                    f"Candidate-selection provider failed: {exc}"
                 ) from exc
 
             try:
-                decoded = json.loads(
-                    raw_response
-                )
+                decoded = json.loads(raw_response)
             except json.JSONDecodeError as exc:
                 final_output_error = exc
 
@@ -1310,14 +1101,10 @@ class EvidenceConstrainedReasoner:
                         "The response was malformed JSON.\n\n"
                         "EXACT ALLOWED "
                         "documentation_context_ids:\n"
-                        + json.dumps(
-                            allowed_documentation_context_ids
-                        )
+                        + json.dumps(allowed_documentation_context_ids)
                         + "\n\nEXACT ALLOWED "
                         "historical_context_ids:\n"
-                        + json.dumps(
-                            allowed_historical_context_ids
-                        )
+                        + json.dumps(allowed_historical_context_ids)
                         + "\n\n"
                         "Return valid JSON matching the supplied "
                         "schema exactly."
@@ -1325,20 +1112,13 @@ class EvidenceConstrainedReasoner:
                     continue
 
                 raise CandidateSelectionOutputError(
-                    "Candidate selector returned malformed "
-                    "JSON after bounded repair."
+                    "Candidate selector returned malformed JSON after bounded repair."
                 ) from exc
 
             try:
-                response = (
-                    CandidateSelectionResponse.model_validate(
-                        decoded
-                    )
-                )
+                response = CandidateSelectionResponse.model_validate(decoded)
             except ValidationError as exc:
-                if os.environ.get(
-                    "FINSTREAM_SELECTOR_VALIDATION_TRACE"
-                ) == "1":
+                if os.environ.get("FINSTREAM_SELECTOR_VALIDATION_TRACE") == "1":
                     for error in exc.errors(
                         include_input=False,
                         include_context=False,
@@ -1370,14 +1150,10 @@ class EvidenceConstrainedReasoner:
                         + "\n\n"
                         "EXACT ALLOWED "
                         "documentation_context_ids:\n"
-                        + json.dumps(
-                            allowed_documentation_context_ids
-                        )
+                        + json.dumps(allowed_documentation_context_ids)
                         + "\n\nEXACT ALLOWED "
                         "historical_context_ids:\n"
-                        + json.dumps(
-                            allowed_historical_context_ids
-                        )
+                        + json.dumps(allowed_historical_context_ids)
                         + "\n\n"
                         "If your explanation refers to a "
                         "document, documented context, "
@@ -1401,8 +1177,7 @@ class EvidenceConstrainedReasoner:
                     continue
 
                 raise CandidateSelectionOutputError(
-                    "Candidate selector failed schema "
-                    "validation after bounded repair."
+                    "Candidate selector failed schema validation after bounded repair."
                 ) from exc
 
             # -------------------------------------------------
@@ -1414,9 +1189,7 @@ class EvidenceConstrainedReasoner:
             # reinterpreting it.
             # -------------------------------------------------
 
-            allowed_documentation_ids = set(
-                allowed_documentation_context_ids
-            )
+            allowed_documentation_ids = set(allowed_documentation_context_ids)
 
             allowed_historical_context_ids = [
                 item["context_id"]
@@ -1431,75 +1204,55 @@ class EvidenceConstrainedReasoner:
                 )
             ]
 
-            allowed_historical_ids = set(
-                allowed_historical_context_ids
-            )
+            allowed_historical_ids = set(allowed_historical_context_ids)
 
             citation_namespace_errors: list[str] = []
 
             for decision in response.selections:
                 invalid_documentation_ids = [
                     context_id
-                    for context_id
-                    in decision.documentation_context_ids
-                    if context_id
-                    not in allowed_documentation_ids
+                    for context_id in decision.documentation_context_ids
+                    if context_id not in allowed_documentation_ids
                 ]
 
                 invalid_historical_ids = [
                     context_id
-                    for context_id
-                    in decision.historical_context_ids
-                    if context_id
-                    not in allowed_historical_ids
+                    for context_id in decision.historical_context_ids
+                    if context_id not in allowed_historical_ids
                 ]
 
                 if invalid_documentation_ids:
                     citation_namespace_errors.append(
                         "documentation_context_ids contained "
                         "IDs outside documentation_context: "
-                        + json.dumps(
-                            invalid_documentation_ids
-                        )
+                        + json.dumps(invalid_documentation_ids)
                     )
 
                 if invalid_historical_ids:
                     citation_namespace_errors.append(
                         "historical_context_ids contained "
                         "IDs outside historical_context: "
-                        + json.dumps(
-                            invalid_historical_ids
-                        )
+                        + json.dumps(invalid_historical_ids)
                     )
 
             if citation_namespace_errors:
-                final_output_error = (
-                    CandidateSelectionOutputError(
-                        " | ".join(
-                            citation_namespace_errors
-                        )
-                    )
+                final_output_error = CandidateSelectionOutputError(
+                    " | ".join(citation_namespace_errors)
                 )
 
                 if attempt < 2:
                     repair_context = (
                         "PREVIOUS RESPONSE CITATION "
                         "NAMESPACE ERROR:\n"
-                        + " | ".join(
-                            citation_namespace_errors
-                        )
+                        + " | ".join(citation_namespace_errors)
                         + "\n\n"
                         + "EXACT ALLOWED "
                         "documentation_context_ids:\n"
-                        + json.dumps(
-                            allowed_documentation_context_ids
-                        )
+                        + json.dumps(allowed_documentation_context_ids)
                         + "\n\n"
                         + "EXACT ALLOWED "
                         "historical_context_ids:\n"
-                        + json.dumps(
-                            allowed_historical_context_ids
-                        )
+                        + json.dumps(allowed_historical_context_ids)
                         + "\n\n"
                         + "These are separate trust domains. "
                         "Never place a historical context ID "
@@ -1523,52 +1276,33 @@ class EvidenceConstrainedReasoner:
 
         if response is None:
             raise CandidateSelectionOutputError(
-                "Candidate selector failed bounded output "
-                "validation."
+                "Candidate selector failed bounded output validation."
             ) from final_output_error
 
         if response.abstain:
             return CandidateSelectionOutcome(
                 selections=(),
                 abstained=True,
-                abstention_reason=(
-                    response.abstention_reason
-                ),
+                abstention_reason=(response.abstention_reason),
             )
 
-        candidate_index = self._candidate_index(
-            constraints
-        )
+        candidate_index = self._candidate_index(constraints)
 
-        documentation_index = (
-            self._documentation_index(
-                documentation_context
-            )
-        )
+        documentation_index = self._documentation_index(documentation_context)
 
-        historical_index = (
-            self._historical_index(
-                historical_context
-            )
-        )
+        historical_index = self._historical_index(historical_context)
 
         selected: list[SelectedCandidate] = []
 
         for decision in response.selections:
-            candidate = candidate_index.get(
-                decision.candidate_id
-            )
+            candidate = candidate_index.get(decision.candidate_id)
 
             if candidate is None:
                 raise CandidateSelectionOutputError(
-                    "Model selected an unknown candidate ID: "
-                    f"{decision.candidate_id}"
+                    f"Model selected an unknown candidate ID: {decision.candidate_id}"
                 )
 
-            if (
-                decision.confidence
-                > candidate.confidence_ceiling
-            ):
+            if decision.confidence > candidate.confidence_ceiling:
                 raise CandidateSelectionOutputError(
                     "Model confidence exceeds the deterministic "
                     "candidate confidence ceiling: "
@@ -1577,34 +1311,22 @@ class EvidenceConstrainedReasoner:
 
             selected.append(
                 SelectedCandidate(
-                    candidate_id=(
-                        candidate.candidate_id
-                    ),
+                    candidate_id=(candidate.candidate_id),
                     statement=candidate.statement,
                     confidence=decision.confidence,
-                    model_rationale=(
-                        decision.explanation
-                    ),
-                    supporting_evidence=(
-                        candidate.supporting_evidence
-                    ),
-                    contradicting_evidence=(
-                        candidate.contradicting_evidence
-                    ),
+                    model_rationale=(decision.explanation),
+                    supporting_evidence=(candidate.supporting_evidence),
+                    contradicting_evidence=(candidate.contradicting_evidence),
                     runbook_citations=(
                         self._bind_runbook_citations(
                             decision=decision,
-                            documentation_index=(
-                                documentation_index
-                            ),
+                            documentation_index=(documentation_index),
                         )
                     ),
                     historical_incident_citations=(
                         self._bind_historical_citations(
                             decision=decision,
-                            historical_index=(
-                                historical_index
-                            ),
+                            historical_index=(historical_index),
                         )
                     ),
                 )
