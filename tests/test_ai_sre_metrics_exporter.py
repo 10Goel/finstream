@@ -35,13 +35,11 @@ def test_exporter_serves_live_metrics():
             output = response.read().decode()
 
         assert (
-            'finstream_ai_sre_selection_decisions_total'
-            '{decision="select"} 1.0'
+            'finstream_ai_sre_selection_decisions_total{decision="select"} 1.0'
         ) in output
 
         assert (
-            'finstream_ai_sre_model_requests_total'
-            '{outcome="success"} 1.0'
+            'finstream_ai_sre_model_requests_total{outcome="success"} 1.0'
         ) in output
 
     finally:

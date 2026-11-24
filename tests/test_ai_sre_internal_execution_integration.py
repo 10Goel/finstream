@@ -2,7 +2,6 @@
 
 import pytest
 from fastapi.testclient import TestClient
-from prometheus_client import generate_latest
 
 from services.ai_sre_agent.execution import (
     run_internal_investigation,
@@ -124,9 +123,15 @@ def test_failed_diagnostic_blocks_reasoning_via_executor():
     assert collector.calls == 1
     assert underlying_reasoner.calls == 0
 
-    output = generate_latest(metrics.registry).decode()
-
-    assert ("finstream_ai_sre_selection_decisions_total{") not in output
+    # No selection is recorded on this failure path.
+    for decision in ("select", "abstain"):
+        assert (
+            metrics.registry.get_sample_value(
+                "finstream_ai_sre_selection_decisions_total",
+                {"decision": decision},
+            )
+            == 0.0
+        )
 
 
 def test_internal_execution_does_not_expose_public_routes():

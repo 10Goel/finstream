@@ -82,8 +82,15 @@ def test_reasoner_error_propagates_without_decision():
 
     assert exc.value is original
 
-    output = generate_latest(metrics.registry).decode()
-    assert "finstream_ai_sre_selection_decisions_total{" not in output
+    # No selection is recorded on this failure path.
+    for decision in ("select", "abstain"):
+        assert (
+            metrics.registry.get_sample_value(
+                "finstream_ai_sre_selection_decisions_total",
+                {"decision": decision},
+            )
+            == 0.0
+        )
 
 
 def test_metrics_failure_preserves_selection():

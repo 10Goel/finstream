@@ -69,6 +69,34 @@ class AiSreMetrics:
             registry=self.registry,
         )
 
+        # Initialize bounded label combinations for idle dashboards.
+        # Do not initialize latency histogram observations.
+        self._initialize_idle_counters()
+
+    def _initialize_idle_counters(self) -> None:
+        """Expose zero-valued counters before the first event."""
+        for outcome in ("success", "error", "timeout"):
+            self.model_requests.labels(outcome=outcome).inc(0)
+
+        for decision in ("select", "abstain"):
+            self.selection_decisions.labels(decision=decision).inc(0)
+
+        for source in ("runbook", "history"):
+            for outcome in ("hit", "miss", "error"):
+                self.retrievals.labels(
+                    source=source,
+                    outcome=outcome,
+                ).inc(0)
+
+        for category in (
+            "schema",
+            "citation",
+            "evidence",
+            "namespace",
+            "other",
+        ):
+            self.grounding_failures.labels(category=category).inc(0)
+
     @staticmethod
     def _require_allowed(value: str, allowed: frozenset[str]) -> None:
         if value not in allowed:

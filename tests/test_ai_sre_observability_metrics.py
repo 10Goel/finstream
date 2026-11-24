@@ -22,28 +22,19 @@ def test_metrics_export_expected_values():
 
     output = generate_latest(registry).decode("utf-8")
 
+    assert ('finstream_ai_sre_model_requests_total{outcome="success"} 1.0') in output
+
+    assert ("finstream_ai_sre_selection_repairs_total 1.0") in output
+
     assert (
-        'finstream_ai_sre_model_requests_total'
-        '{outcome="success"} 1.0'
+        'finstream_ai_sre_selection_decisions_total{decision="select"} 1.0'
     ) in output
 
     assert (
-        "finstream_ai_sre_selection_repairs_total 1.0"
+        'finstream_ai_sre_retrieval_total{outcome="hit",source="runbook"} 1.0'
     ) in output
 
-    assert (
-        'finstream_ai_sre_selection_decisions_total'
-        '{decision="select"} 1.0'
-    ) in output
-
-    assert (
-        'finstream_ai_sre_retrieval_total'
-        '{outcome="hit",source="runbook"} 1.0'
-    ) in output
-
-    assert (
-        "finstream_ai_sre_model_request_duration_seconds_sum"
-    ) in output
+    assert ("finstream_ai_sre_model_request_duration_seconds_sum") in output
 
 
 def test_metrics_reject_unbounded_labels():
