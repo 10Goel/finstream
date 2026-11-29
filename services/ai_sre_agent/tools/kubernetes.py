@@ -7,6 +7,7 @@ from typing import Any
 
 from kubernetes.client import ApiException
 from kubernetes.config.config_exception import ConfigException
+from urllib3.exceptions import HTTPError
 
 from kubernetes import client, config
 from services.ai_sre_agent.models import (
@@ -92,16 +93,16 @@ class KubernetesDiagnosticTool:
 
     @staticmethod
     def _pod_restart_count(pod: Any) -> int:
-        statuses = getattr(
-            pod.status,
-            "container_statuses",
-            None,
-        ) or []
-
-        return sum(
-            int(getattr(status, "restart_count", 0) or 0)
-            for status in statuses
+        statuses = (
+            getattr(
+                pod.status,
+                "container_statuses",
+                None,
+            )
+            or []
         )
+
+        return sum(int(getattr(status, "restart_count", 0) or 0) for status in statuses)
 
     @staticmethod
     def _event_timestamp(event: Any) -> datetime | None:
@@ -151,27 +152,19 @@ class KubernetesDiagnosticTool:
             deployment = self._apps_api.read_namespaced_deployment(
                 name=normalized_service,
                 namespace=self._namespace,
+                _request_timeout=(3, 10),
             )
-        except ApiException as exc:
+        except (ApiException, HTTPError) as exc:
             raise KubernetesDiagnosticError(
-                f"Unable to read Kubernetes deployment "
-                f"'{normalized_service}'."
+                f"Unable to read Kubernetes deployment '{normalized_service}'."
             ) from exc
 
         desired = int(deployment.spec.replicas or 0)
         ready = int(deployment.status.ready_replicas or 0)
-        available = int(
-            deployment.status.available_replicas or 0
-        )
-        updated = int(
-            deployment.status.updated_replicas or 0
-        )
+        available = int(deployment.status.available_replicas or 0)
+        updated = int(deployment.status.updated_replicas or 0)
 
-        healthy = (
-            desired > 0
-            and ready >= desired
-            and available >= desired
-        )
+        healthy = desired > 0 and ready >= desired and available >= desired
 
         if healthy:
             summary = (
@@ -193,8 +186,7 @@ class KubernetesDiagnosticTool:
             trust_level=EvidenceTrustLevel.DIRECT_OBSERVATION,
             service=normalized_service,
             raw_reference=(
-                f"deployment/{normalized_service} "
-                f"namespace={self._namespace}"
+                f"deployment/{normalized_service} namespace={self._namespace}"
             ),
             metadata={
                 "namespace": self._namespace,
@@ -221,11 +213,11 @@ class KubernetesDiagnosticTool:
             pod_list = self._core_api.list_namespaced_pod(
                 namespace=self._namespace,
                 label_selector=selector,
+                _request_timeout=(3, 10),
             )
-        except ApiException as exc:
+        except (ApiException, HTTPError) as exc:
             raise KubernetesDiagnosticError(
-                f"Unable to list Kubernetes pods for "
-                f"'{normalized_service}'."
+                f"Unable to list Kubernetes pods for '{normalized_service}'."
             ) from exc
 
         pods = []
@@ -236,26 +228,15 @@ class KubernetesDiagnosticTool:
                     "name": pod.metadata.name,
                     "phase": pod.status.phase,
                     "ready": self._pod_is_ready(pod),
-                    "restart_count": self._pod_restart_count(
-                        pod
-                    ),
+                    "restart_count": self._pod_restart_count(pod),
                 }
             )
 
-        running = sum(
-            pod["phase"] == "Running"
-            for pod in pods
-        )
-        ready = sum(
-            pod["ready"]
-            for pod in pods
-        )
+        running = sum(pod["phase"] == "Running" for pod in pods)
+        ready = sum(pod["ready"] for pod in pods)
 
         if not pods:
-            summary = (
-                f"No Kubernetes pods found for "
-                f"{normalized_service}."
-            )
+            summary = f"No Kubernetes pods found for {normalized_service}."
         else:
             summary = (
                 f"Kubernetes reports {len(pods)} pod(s) for "
@@ -270,10 +251,7 @@ class KubernetesDiagnosticTool:
             summary=summary,
             trust_level=EvidenceTrustLevel.DIRECT_OBSERVATION,
             service=normalized_service,
-            raw_reference=(
-                f"pods namespace={self._namespace} "
-                f"selector={selector}"
-            ),
+            raw_reference=(f"pods namespace={self._namespace} selector={selector}"),
             metadata={
                 "namespace": self._namespace,
                 "selector": selector,
@@ -298,11 +276,11 @@ class KubernetesDiagnosticTool:
             pod_list = self._core_api.list_namespaced_pod(
                 namespace=self._namespace,
                 label_selector=selector,
+                _request_timeout=(3, 10),
             )
-        except ApiException as exc:
+        except (ApiException, HTTPError) as exc:
             raise KubernetesDiagnosticError(
-                f"Unable to inspect restart counts for "
-                f"'{normalized_service}'."
+                f"Unable to inspect restart counts for '{normalized_service}'."
             ) from exc
 
         per_pod = {}
@@ -325,10 +303,7 @@ class KubernetesDiagnosticTool:
             summary=summary,
             trust_level=EvidenceTrustLevel.DIRECT_OBSERVATION,
             service=normalized_service,
-            raw_reference=(
-                f"pods namespace={self._namespace} "
-                f"selector={selector}"
-            ),
+            raw_reference=(f"pods namespace={self._namespace} selector={selector}"),
             metadata={
                 "namespace": self._namespace,
                 "selector": selector,
@@ -348,18 +323,16 @@ class KubernetesDiagnosticTool:
         normalized_service = self._normalize_service(service)
 
         if not 1 <= max_events <= 50:
-            raise ValueError(
-                "max_events must be between 1 and 50."
-            )
+            raise ValueError("max_events must be between 1 and 50.")
 
         try:
             event_list = self._core_api.list_namespaced_event(
                 namespace=self._namespace,
+                _request_timeout=(3, 10),
             )
-        except ApiException as exc:
+        except (ApiException, HTTPError) as exc:
             raise KubernetesDiagnosticError(
-                f"Unable to list Kubernetes events for "
-                f"'{normalized_service}'."
+                f"Unable to list Kubernetes events for '{normalized_service}'."
             ) from exc
 
         matching_events = []
@@ -370,17 +343,17 @@ class KubernetesDiagnosticTool:
                 "involved_object",
                 None,
             )
-            object_name = getattr(
-                involved,
-                "name",
-                "",
-            ) or ""
-
-            if (
-                object_name != normalized_service
-                and not object_name.startswith(
-                    f"{normalized_service}-"
+            object_name = (
+                getattr(
+                    involved,
+                    "name",
+                    "",
                 )
+                or ""
+            )
+
+            if object_name != normalized_service and not object_name.startswith(
+                f"{normalized_service}-"
             ):
                 continue
 
@@ -409,9 +382,7 @@ class KubernetesDiagnosticTool:
                         None,
                     ),
                     "timestamp": (
-                        timestamp.astimezone(
-                            timezone.utc
-                        ).isoformat()
+                        timestamp.astimezone(timezone.utc).isoformat()
                         if timestamp is not None
                         else None
                     ),
@@ -431,8 +402,7 @@ class KubernetesDiagnosticTool:
             trust_level=EvidenceTrustLevel.DIRECT_OBSERVATION,
             service=normalized_service,
             raw_reference=(
-                f"events namespace={self._namespace} "
-                f"service={normalized_service}"
+                f"events namespace={self._namespace} service={normalized_service}"
             ),
             metadata={
                 "namespace": self._namespace,

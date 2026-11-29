@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from kubernetes.client import ApiException
+from urllib3.exceptions import HTTPError
 
 from services.ai_sre_agent.models import (
     Evidence,
@@ -83,8 +84,9 @@ class LogInvestigationTool:
             pod_list = self._core_api.list_namespaced_pod(
                 namespace=self._namespace,
                 label_selector=selector,
+                _request_timeout=(3, 10),
             )
-        except ApiException as exc:
+        except (ApiException, HTTPError) as exc:
             raise LogDiagnosticError(
                 f"Unable to list Kubernetes pods for '{service}'."
             ) from exc
@@ -114,14 +116,10 @@ class LogInvestigationTool:
         normalized_service = self._normalize_service(service)
 
         if not 1 <= since_minutes <= 60:
-            raise ValueError(
-                "since_minutes must be between 1 and 60."
-            )
+            raise ValueError("since_minutes must be between 1 and 60.")
 
         if not 1 <= max_lines <= 500:
-            raise ValueError(
-                "max_lines must be between 1 and 500."
-            )
+            raise ValueError("max_lines must be between 1 and 500.")
 
         pod = self._select_pod(normalized_service)
 
@@ -164,11 +162,11 @@ class LogInvestigationTool:
                 since_seconds=since_minutes * 60,
                 tail_lines=max_lines,
                 previous=previous,
+                _request_timeout=(3, 10),
             )
-        except ApiException as exc:
+        except (ApiException, HTTPError) as exc:
             raise LogDiagnosticError(
-                f"Unable to read Kubernetes logs for "
-                f"'{normalized_service}'."
+                f"Unable to read Kubernetes logs for '{normalized_service}'."
             ) from exc
 
         if raw_logs is None:

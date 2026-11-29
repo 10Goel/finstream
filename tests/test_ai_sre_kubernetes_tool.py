@@ -108,21 +108,15 @@ def make_tool(
     core = MagicMock()
     apps = MagicMock()
 
-    core.list_namespaced_pod.return_value = (
-        SimpleNamespace(
-            items=pods or [],
-        )
+    core.list_namespaced_pod.return_value = SimpleNamespace(
+        items=pods or [],
     )
 
-    core.list_namespaced_event.return_value = (
-        SimpleNamespace(
-            items=events or [],
-        )
+    core.list_namespaced_event.return_value = SimpleNamespace(
+        items=events or [],
     )
 
-    apps.read_namespaced_deployment.return_value = (
-        deployment_value or deployment()
-    )
+    apps.read_namespaced_deployment.return_value = deployment_value or deployment()
 
     return (
         KubernetesDiagnosticTool(
@@ -144,10 +138,7 @@ def test_deployment_status_reports_healthy():
     )
 
     assert evidence.source is EvidenceSource.KUBERNETES
-    assert (
-        evidence.trust_level
-        is EvidenceTrustLevel.DIRECT_OBSERVATION
-    )
+    assert evidence.trust_level is EvidenceTrustLevel.DIRECT_OBSERVATION
     assert evidence.service == "producer"
     assert evidence.metadata["healthy"] is True
     assert evidence.metadata["desired_replicas"] == 1
@@ -156,6 +147,7 @@ def test_deployment_status_reports_healthy():
     apps.read_namespaced_deployment.assert_called_once_with(
         name="producer",
         namespace="finstream",
+        _request_timeout=(3, 10),
     )
 
 
@@ -222,6 +214,7 @@ def test_get_pods_returns_bounded_state():
     core.list_namespaced_pod.assert_called_once_with(
         namespace="finstream",
         label_selector="app=producer",
+        _request_timeout=(3, 10),
     )
 
 
@@ -318,9 +311,7 @@ def test_api_exception_is_wrapped():
     core = MagicMock()
     apps = MagicMock()
 
-    apps.read_namespaced_deployment.side_effect = (
-        ApiException(status=403)
-    )
+    apps.read_namespaced_deployment.side_effect = ApiException(status=403)
 
     tool = KubernetesDiagnosticTool(
         core,
