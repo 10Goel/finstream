@@ -9,10 +9,16 @@ from typing import Any
 from urllib.parse import urlencode, urlparse
 from urllib.request import urlopen
 
+from services.ai_sre_agent.diagnostic_timeout import (
+    effective_diagnostic_timeout,
+)
 from services.ai_sre_agent.models import (
     Evidence,
     EvidenceSource,
     EvidenceTrustLevel,
+)
+from services.ai_sre_agent.scoped_deadline_provider import (
+    current_investigation_deadline,
 )
 
 
@@ -53,9 +59,7 @@ class PrometheusDiagnosticTool:
         parsed = urlparse(normalized_url)
 
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-            raise ValueError(
-                "Prometheus base_url must be a valid HTTP or HTTPS URL."
-            )
+            raise ValueError("Prometheus base_url must be a valid HTTP or HTTPS URL.")
 
         if timeout_seconds <= 0:
             raise ValueError("Prometheus timeout_seconds must be positive.")
@@ -66,7 +70,12 @@ class PrometheusDiagnosticTool:
 
     def _http_get_json(self, url: str) -> dict[str, Any]:
         """Perform a bounded read-only HTTP request to Prometheus."""
-        with urlopen(url, timeout=self._timeout_seconds) as response:
+        timeout = effective_diagnostic_timeout(
+            self._timeout_seconds,
+            deadline=current_investigation_deadline(),
+        )
+
+        with urlopen(url, timeout=timeout) as response:
             payload = json.load(response)
 
         if not isinstance(payload, dict):
@@ -86,22 +95,16 @@ class PrometheusDiagnosticTool:
         except PrometheusQueryError:
             raise
         except Exception as exc:
-            raise PrometheusQueryError(
-                "Prometheus request failed."
-            ) from exc
+            raise PrometheusQueryError("Prometheus request failed.") from exc
 
         if payload.get("status") != "success":
             error = payload.get("error", "unknown Prometheus error")
-            raise PrometheusQueryError(
-                f"Prometheus query failed: {error}"
-            )
+            raise PrometheusQueryError(f"Prometheus query failed: {error}")
 
         data = payload.get("data")
 
         if not isinstance(data, dict):
-            raise PrometheusQueryError(
-                "Prometheus response is missing query data."
-            )
+            raise PrometheusQueryError("Prometheus response is missing query data.")
 
         if data.get("resultType") != "vector":
             raise PrometheusQueryError(
@@ -111,17 +114,13 @@ class PrometheusDiagnosticTool:
         result = data.get("result")
 
         if not isinstance(result, list):
-            raise PrometheusQueryError(
-                "Prometheus vector result is malformed."
-            )
+            raise PrometheusQueryError("Prometheus vector result is malformed.")
 
         samples: list[PrometheusSample] = []
 
         for item in result:
             if not isinstance(item, dict):
-                raise PrometheusQueryError(
-                    "Prometheus sample is malformed."
-                )
+                raise PrometheusQueryError("Prometheus sample is malformed.")
 
             metric = item.get("metric")
             value = item.get("value")
@@ -131,13 +130,8 @@ class PrometheusDiagnosticTool:
                     "Prometheus sample metric labels are malformed."
                 )
 
-            if (
-                not isinstance(value, list)
-                or len(value) != 2
-            ):
-                raise PrometheusQueryError(
-                    "Prometheus sample value is malformed."
-                )
+            if not isinstance(value, list) or len(value) != 2:
+                raise PrometheusQueryError("Prometheus sample value is malformed.")
 
             try:
                 timestamp = float(value[0])
@@ -148,8 +142,7 @@ class PrometheusDiagnosticTool:
                 ) from exc
 
             normalized_labels = {
-                str(key): str(label_value)
-                for key, label_value in metric.items()
+                str(key): str(label_value) for key, label_value in metric.items()
             }
 
             samples.append(
@@ -188,8 +181,7 @@ class PrometheusDiagnosticTool:
                 source=EvidenceSource.PROMETHEUS,
                 tool="get_service_health",
                 summary=(
-                    f"No Prometheus health series found for "
-                    f"{normalized_service}."
+                    f"No Prometheus health series found for {normalized_service}."
                 ),
                 trust_level=EvidenceTrustLevel.DIRECT_OBSERVATION,
                 service=normalized_service,
@@ -206,10 +198,7 @@ class PrometheusDiagnosticTool:
         down_targets = len(samples) - up_targets
 
         if down_targets == 0:
-            summary = (
-                f"Prometheus reports all {normalized_service} "
-                f"targets as up."
-            )
+            summary = f"Prometheus reports all {normalized_service} targets as up."
         else:
             summary = (
                 f"Prometheus reports {down_targets} of "
@@ -263,9 +252,7 @@ class PrometheusDiagnosticTool:
                 incident_id=incident_id,
                 source=EvidenceSource.PROMETHEUS,
                 tool=tool_name,
-                summary=(
-                    f"No Prometheus series found for {metric_name}."
-                ),
+                summary=(f"No Prometheus series found for {metric_name}."),
                 trust_level=EvidenceTrustLevel.DIRECT_OBSERVATION,
                 service=service,
                 raw_reference=query,
@@ -277,8 +264,7 @@ class PrometheusDiagnosticTool:
 
         if window is None:
             summary = (
-                f"Prometheus reports {metric_name} for "
-                f"{service} as {value:.6g} {unit}."
+                f"Prometheus reports {metric_name} for {service} as {value:.6g} {unit}."
             )
         else:
             summary = (
@@ -332,11 +318,7 @@ class PrometheusDiagnosticTool:
         incident_id: str,
     ) -> Evidence:
         """Collect transaction producer publishing rate."""
-        query = (
-            "sum(rate("
-            "finstream_producer_transactions_published_total[5m]"
-            "))"
-        )
+        query = "sum(rate(finstream_producer_transactions_published_total[5m]))"
 
         return self._collect_metric_evidence(
             incident_id=incident_id,
@@ -354,11 +336,7 @@ class PrometheusDiagnosticTool:
         incident_id: str,
     ) -> Evidence:
         """Collect producer delivery failures during the recent window."""
-        query = (
-            "sum(increase("
-            "finstream_producer_delivery_failures_total[5m]"
-            "))"
-        )
+        query = "sum(increase(finstream_producer_delivery_failures_total[5m]))"
 
         return self._collect_metric_evidence(
             incident_id=incident_id,
@@ -376,11 +354,7 @@ class PrometheusDiagnosticTool:
         incident_id: str,
     ) -> Evidence:
         """Collect total stream-processor throughput."""
-        query = (
-            "sum(rate("
-            "finstream_processor_transactions_processed_total[5m]"
-            "))"
-        )
+        query = "sum(rate(finstream_processor_transactions_processed_total[5m]))"
 
         return self._collect_metric_evidence(
             incident_id=incident_id,
@@ -398,11 +372,7 @@ class PrometheusDiagnosticTool:
         incident_id: str,
     ) -> Evidence:
         """Collect aggregate anomaly-alert generation rate."""
-        query = (
-            "sum(rate("
-            "finstream_processor_alerts_total[5m]"
-            "))"
-        )
+        query = "sum(rate(finstream_processor_alerts_total[5m]))"
 
         return self._collect_metric_evidence(
             incident_id=incident_id,
@@ -420,11 +390,7 @@ class PrometheusDiagnosticTool:
         incident_id: str,
     ) -> Evidence:
         """Collect invalid transaction activity during the recent window."""
-        query = (
-            "sum(increase("
-            "finstream_processor_invalid_transactions_total[5m]"
-            "))"
-        )
+        query = "sum(increase(finstream_processor_invalid_transactions_total[5m]))"
 
         return self._collect_metric_evidence(
             incident_id=incident_id,
@@ -442,11 +408,7 @@ class PrometheusDiagnosticTool:
         incident_id: str,
     ) -> Evidence:
         """Collect DLQ activity during the recent window."""
-        query = (
-            "sum(increase("
-            "finstream_processor_dlq_messages_total[5m]"
-            "))"
-        )
+        query = "sum(increase(finstream_processor_dlq_messages_total[5m]))"
 
         return self._collect_metric_evidence(
             incident_id=incident_id,

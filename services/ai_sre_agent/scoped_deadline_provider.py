@@ -42,6 +42,11 @@ def investigation_deadline_scope(
         _ACTIVE_DEADLINE.reset(token)
 
 
+def current_investigation_deadline() -> InvestigationDeadline | None:
+    """Return the deadline active in the current execution context."""
+    return _ACTIVE_DEADLINE.get()
+
+
 class ScopedDeadlineModelProvider:
     """Apply the active investigation deadline to model requests."""
 
