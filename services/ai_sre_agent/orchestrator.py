@@ -90,7 +90,12 @@ class ConstrainedIncidentOrchestrator:
         if deadline is not None:
             deadline.checkpoint()
 
-        collection = self._collector.collect(incident=incident)
+        collection_kwargs = {"deadline": deadline} if deadline is not None else {}
+
+        collection = self._collector.collect(
+            incident=incident,
+            **collection_kwargs,
+        )
 
         if deadline is not None:
             deadline.checkpoint()
