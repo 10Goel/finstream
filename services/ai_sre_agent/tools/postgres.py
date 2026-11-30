@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 from collections.abc import Callable
 from datetime import datetime
@@ -10,10 +11,17 @@ from typing import Any
 import psycopg
 from psycopg.rows import dict_row
 
+from services.ai_sre_agent.investigation_deadline import (
+    InvestigationCancelled,
+    InvestigationDeadlineExceeded,
+)
 from services.ai_sre_agent.models import (
     Evidence,
     EvidenceSource,
     EvidenceTrustLevel,
+)
+from services.ai_sre_agent.scoped_deadline_provider import (
+    current_investigation_deadline,
 )
 
 
@@ -41,9 +49,7 @@ class PostgresDiagnosticTool:
     ) -> PostgresDiagnosticTool:
         """Create the diagnostic tool from dedicated AI-SRE credentials."""
         if connect_timeout_seconds <= 0:
-            raise ValueError(
-                "connect_timeout_seconds must be positive."
-            )
+            raise ValueError("connect_timeout_seconds must be positive.")
 
         host = os.getenv(
             "AI_SRE_POSTGRES_HOST",
@@ -65,40 +71,70 @@ class PostgresDiagnosticTool:
         )
 
         if not user:
-            raise ValueError(
-                "AI_SRE_POSTGRES_USER must be configured."
-            )
+            raise ValueError("AI_SRE_POSTGRES_USER must be configured.")
 
         if not password:
-            raise ValueError(
-                "AI_SRE_POSTGRES_PASSWORD must be configured."
-            )
+            raise ValueError("AI_SRE_POSTGRES_PASSWORD must be configured.")
 
         try:
             port = int(port_text)
         except ValueError as exc:
-            raise ValueError(
-                "AI_SRE_POSTGRES_PORT must be an integer."
-            ) from exc
+            raise ValueError("AI_SRE_POSTGRES_PORT must be an integer.") from exc
 
         if not 1 <= port <= 65535:
-            raise ValueError(
-                "AI_SRE_POSTGRES_PORT must be between 1 and 65535."
-            )
+            raise ValueError("AI_SRE_POSTGRES_PORT must be between 1 and 65535.")
 
         def connection_factory() -> Any:
+            deadline = current_investigation_deadline()
+
+            connection_timeout = connect_timeout_seconds
+            statement_timeout_ms = 5000
+            lock_timeout_ms = 2000
+
+            if deadline is not None:
+                deadline.checkpoint()
+
+                remaining = deadline.remaining_seconds()
+
+                if remaining <= 0:
+                    deadline.checkpoint()
+
+                # libpq connection timeout is second-granularity.
+                # Rounding upward avoids silently disabling
+                # an extremely short connection timeout.
+                connection_timeout = min(
+                    connect_timeout_seconds,
+                    max(1, math.ceil(remaining)),
+                )
+
+                # PostgreSQL accepts millisecond statement
+                # and lock timeouts.
+                budget_ms = max(1, int(remaining * 1000))
+
+                statement_timeout_ms = min(
+                    statement_timeout_ms,
+                    budget_ms,
+                )
+
+                lock_timeout_ms = min(
+                    lock_timeout_ms,
+                    statement_timeout_ms,
+                )
+
+                deadline.checkpoint()
+
             return psycopg.connect(
                 host=host,
                 port=port,
                 dbname=database,
                 user=user,
                 password=password,
-                connect_timeout=connect_timeout_seconds,
+                connect_timeout=connection_timeout,
                 row_factory=dict_row,
                 options=(
                     "-c default_transaction_read_only=on "
-                    "-c statement_timeout=5000 "
-                    "-c lock_timeout=2000 "
+                    f"-c statement_timeout={statement_timeout_ms} "
+                    f"-c lock_timeout={lock_timeout_ms} "
                     "-c idle_in_transaction_session_timeout=5000"
                 ),
             )
@@ -110,6 +146,11 @@ class PostgresDiagnosticTool:
         query: str,
         params: tuple[Any, ...] = (),
     ) -> dict[str, Any]:
+        deadline = current_investigation_deadline()
+
+        if deadline is not None:
+            deadline.checkpoint()
+
         try:
             with (
                 self._connection_factory() as connection,
@@ -117,10 +158,22 @@ class PostgresDiagnosticTool:
             ):
                 cursor.execute(query, params)
                 row = cursor.fetchone()
+
+                if deadline is not None:
+                    deadline.checkpoint()
+
+        except (
+            InvestigationCancelled,
+            InvestigationDeadlineExceeded,
+        ):
+            raise
         except Exception as exc:
             raise PostgresDiagnosticError(
                 "PostgreSQL diagnostic query failed."
             ) from exc
+
+        if deadline is not None:
+            deadline.checkpoint()
 
         if row is None:
             raise PostgresDiagnosticError(
@@ -134,6 +187,11 @@ class PostgresDiagnosticTool:
         query: str,
         params: tuple[Any, ...] = (),
     ) -> list[dict[str, Any]]:
+        deadline = current_investigation_deadline()
+
+        if deadline is not None:
+            deadline.checkpoint()
+
         try:
             with (
                 self._connection_factory() as connection,
@@ -141,15 +199,24 @@ class PostgresDiagnosticTool:
             ):
                 cursor.execute(query, params)
                 rows = cursor.fetchall()
+
+                if deadline is not None:
+                    deadline.checkpoint()
+
+        except (
+            InvestigationCancelled,
+            InvestigationDeadlineExceeded,
+        ):
+            raise
         except Exception as exc:
             raise PostgresDiagnosticError(
                 "PostgreSQL diagnostic query failed."
             ) from exc
 
-        return [
-            dict(row)
-            for row in rows
-        ]
+        if deadline is not None:
+            deadline.checkpoint()
+
+        return [dict(row) for row in rows]
 
     @staticmethod
     def _serialize_datetime(
@@ -187,12 +254,7 @@ class PostgresDiagnosticTool:
             """
         )
 
-        transaction_read_only = (
-            str(
-                row["transaction_read_only"]
-            ).lower()
-            == "on"
-        )
+        transaction_read_only = str(row["transaction_read_only"]).lower() == "on"
 
         healthy = transaction_read_only
 
@@ -205,8 +267,7 @@ class PostgresDiagnosticTool:
             )
         else:
             summary = (
-                "PostgreSQL is reachable, but the "
-                "diagnostic session is not read-only."
+                "PostgreSQL is reachable, but the diagnostic session is not read-only."
             )
 
         return Evidence(
@@ -214,32 +275,16 @@ class PostgresDiagnosticTool:
             source=EvidenceSource.POSTGRESQL,
             tool="check_database_health",
             summary=summary,
-            trust_level=(
-                EvidenceTrustLevel.DIRECT_OBSERVATION
-            ),
+            trust_level=(EvidenceTrustLevel.DIRECT_OBSERVATION),
             service="postgres",
-            raw_reference=(
-                "PostgreSQL connection/session settings"
-            ),
+            raw_reference=("PostgreSQL connection/session settings"),
             metadata={
-                "database_name": row[
-                    "database_name"
-                ],
-                "database_user": row[
-                    "database_user"
-                ],
-                "transaction_read_only": (
-                    transaction_read_only
-                ),
-                "statement_timeout": row[
-                    "statement_timeout"
-                ],
-                "lock_timeout": row[
-                    "lock_timeout"
-                ],
-                "in_recovery": bool(
-                    row["in_recovery"]
-                ),
+                "database_name": row["database_name"],
+                "database_user": row["database_user"],
+                "transaction_read_only": (transaction_read_only),
+                "statement_timeout": row["statement_timeout"],
+                "lock_timeout": row["lock_timeout"],
+                "in_recovery": bool(row["in_recovery"]),
                 "healthy": healthy,
             },
         )
@@ -269,18 +314,10 @@ class PostgresDiagnosticTool:
             """
         )
 
-        total = int(
-            row["total_transactions"]
-        )
-        normal = int(
-            row["normal_transactions"]
-        )
-        alerts = int(
-            row["alert_transactions"]
-        )
-        average_risk = float(
-            row["average_risk_score"]
-        )
+        total = int(row["total_transactions"])
+        normal = int(row["normal_transactions"])
+        alerts = int(row["alert_transactions"])
+        average_risk = float(row["average_risk_score"])
 
         summary = (
             f"PostgreSQL contains {total} FinStream "
@@ -293,14 +330,9 @@ class PostgresDiagnosticTool:
             source=EvidenceSource.POSTGRESQL,
             tool="get_transaction_statistics",
             summary=summary,
-            trust_level=(
-                EvidenceTrustLevel.DIRECT_OBSERVATION
-            ),
+            trust_level=(EvidenceTrustLevel.DIRECT_OBSERVATION),
             service="postgres",
-            raw_reference=(
-                "aggregate statistics from "
-                "public.transactions"
-            ),
+            raw_reference=("aggregate statistics from public.transactions"),
             metadata={
                 "total_transactions": total,
                 "normal_transactions": normal,
@@ -310,9 +342,7 @@ class PostgresDiagnosticTool:
                     2,
                 ),
                 "latest_processed_at": (
-                    self._serialize_datetime(
-                        row["latest_processed_at"]
-                    )
+                    self._serialize_datetime(row["latest_processed_at"])
                 ),
             },
         )
@@ -325,9 +355,7 @@ class PostgresDiagnosticTool:
     ) -> Evidence:
         """Measure whether processed transactions are still arriving."""
         if not 1 <= window_minutes <= 60:
-            raise ValueError(
-                "window_minutes must be between 1 and 60."
-            )
+            raise ValueError("window_minutes must be between 1 and 60.")
 
         row = self._fetch_one(
             """
@@ -348,19 +376,11 @@ class PostgresDiagnosticTool:
             (window_minutes,),
         )
 
-        recent_transactions = int(
-            row["recent_transactions"]
-        )
+        recent_transactions = int(row["recent_transactions"])
 
-        age_value = row[
-            "persistence_age_seconds"
-        ]
+        age_value = row["persistence_age_seconds"]
 
-        persistence_age_seconds = (
-            float(age_value)
-            if age_value is not None
-            else None
-        )
+        persistence_age_seconds = float(age_value) if age_value is not None else None
 
         fresh = recent_transactions > 0
 
@@ -381,26 +401,16 @@ class PostgresDiagnosticTool:
             source=EvidenceSource.POSTGRESQL,
             tool="get_persistence_freshness",
             summary=summary,
-            trust_level=(
-                EvidenceTrustLevel.DIRECT_OBSERVATION
-            ),
+            trust_level=(EvidenceTrustLevel.DIRECT_OBSERVATION),
             service="postgres",
-            raw_reference=(
-                "public.transactions.processed_at"
-            ),
+            raw_reference=("public.transactions.processed_at"),
             metadata={
                 "window_minutes": window_minutes,
-                "recent_transactions": (
-                    recent_transactions
-                ),
+                "recent_transactions": (recent_transactions),
                 "latest_processed_at": (
-                    self._serialize_datetime(
-                        row["latest_processed_at"]
-                    )
+                    self._serialize_datetime(row["latest_processed_at"])
                 ),
-                "persistence_age_seconds": (
-                    persistence_age_seconds
-                ),
+                "persistence_age_seconds": (persistence_age_seconds),
                 "fresh": fresh,
             },
         )
@@ -426,16 +436,9 @@ class PostgresDiagnosticTool:
             """
         )
 
-        by_state = {
-            str(row["state"]): int(
-                row["connection_count"]
-            )
-            for row in rows
-        }
+        by_state = {str(row["state"]): int(row["connection_count"]) for row in rows}
 
-        total_connections = sum(
-            by_state.values()
-        )
+        total_connections = sum(by_state.values())
 
         summary = (
             f"PostgreSQL reports {total_connections} "
@@ -447,9 +450,7 @@ class PostgresDiagnosticTool:
             source=EvidenceSource.POSTGRESQL,
             tool="get_connection_statistics",
             summary=summary,
-            trust_level=(
-                EvidenceTrustLevel.DIRECT_OBSERVATION
-            ),
+            trust_level=(EvidenceTrustLevel.DIRECT_OBSERVATION),
             service="postgres",
             raw_reference="pg_stat_activity",
             metadata={
