@@ -10,10 +10,20 @@ from confluent_kafka import (
 )
 from confluent_kafka.admin import AdminClient, OffsetSpec
 
+from services.ai_sre_agent.diagnostic_timeout import (
+    effective_diagnostic_timeout,
+)
+from services.ai_sre_agent.investigation_deadline import (
+    InvestigationCancelled,
+    InvestigationDeadlineExceeded,
+)
 from services.ai_sre_agent.models import (
     Evidence,
     EvidenceSource,
     EvidenceTrustLevel,
+)
+from services.ai_sre_agent.scoped_deadline_provider import (
+    current_investigation_deadline,
 )
 
 
@@ -44,14 +54,10 @@ class KafkaDiagnosticTool:
         normalized_servers = bootstrap_servers.strip()
 
         if not normalized_servers:
-            raise ValueError(
-                "Kafka bootstrap_servers must not be empty."
-            )
+            raise ValueError("Kafka bootstrap_servers must not be empty.")
 
         if timeout_seconds <= 0:
-            raise ValueError(
-                "Kafka timeout_seconds must be positive."
-            )
+            raise ValueError("Kafka timeout_seconds must be positive.")
 
         self._bootstrap_servers = normalized_servers
         self._timeout_seconds = timeout_seconds
@@ -59,9 +65,7 @@ class KafkaDiagnosticTool:
         self._admin = admin_client or AdminClient(
             {
                 "bootstrap.servers": normalized_servers,
-                "socket.timeout.ms": int(
-                    timeout_seconds * 1000
-                ),
+                "socket.timeout.ms": int(timeout_seconds * 1000),
             }
         )
 
@@ -93,6 +97,13 @@ class KafkaDiagnosticTool:
 
         return normalized
 
+    def _request_timeout(self) -> float:
+        """Bound one Kafka request by the active investigation deadline."""
+        return effective_diagnostic_timeout(
+            self._timeout_seconds,
+            deadline=current_investigation_deadline(),
+        )
+
     def _future_result(
         self,
         future: Any,
@@ -100,12 +111,15 @@ class KafkaDiagnosticTool:
     ) -> Any:
         try:
             return future.result(
-                timeout=self._timeout_seconds,
+                timeout=self._request_timeout(),
             )
+        except (InvestigationCancelled, InvestigationDeadlineExceeded):
+            raise
         except Exception as exc:
-            raise KafkaDiagnosticError(
-                f"Kafka operation failed: {operation}."
-            ) from exc
+            deadline = current_investigation_deadline()
+            if deadline is not None:
+                deadline.checkpoint()
+            raise KafkaDiagnosticError(f"Kafka operation failed: {operation}.") from exc
 
     def check_broker_health(
         self,
@@ -115,18 +129,26 @@ class KafkaDiagnosticTool:
         """Collect Kafka broker reachability evidence."""
         try:
             metadata = self._admin.list_topics(
-                timeout=self._timeout_seconds,
+                timeout=self._request_timeout(),
             )
+        except (InvestigationCancelled, InvestigationDeadlineExceeded):
+            raise
         except Exception as exc:
+            deadline = current_investigation_deadline()
+            if deadline is not None:
+                deadline.checkpoint()
             raise KafkaDiagnosticError(
                 "Unable to retrieve Kafka cluster metadata."
             ) from exc
 
-        brokers = getattr(
-            metadata,
-            "brokers",
-            {},
-        ) or {}
+        brokers = (
+            getattr(
+                metadata,
+                "brokers",
+                {},
+            )
+            or {}
+        )
 
         broker_details = []
 
@@ -154,13 +176,10 @@ class KafkaDiagnosticTool:
 
         if healthy:
             summary = (
-                f"Kafka metadata reports "
-                f"{len(broker_details)} reachable broker(s)."
+                f"Kafka metadata reports {len(broker_details)} reachable broker(s)."
             )
         else:
-            summary = (
-                "Kafka metadata returned no reachable brokers."
-            )
+            summary = "Kafka metadata returned no reachable brokers."
 
         return Evidence(
             incident_id=incident_id,
@@ -169,10 +188,7 @@ class KafkaDiagnosticTool:
             summary=summary,
             trust_level=EvidenceTrustLevel.DIRECT_OBSERVATION,
             service="kafka",
-            raw_reference=(
-                f"kafka metadata bootstrap="
-                f"{self._bootstrap_servers}"
-            ),
+            raw_reference=(f"kafka metadata bootstrap={self._bootstrap_servers}"),
             metadata={
                 "broker_count": len(broker_details),
                 "brokers": broker_details,
@@ -192,40 +208,38 @@ class KafkaDiagnosticTool:
         try:
             metadata = self._admin.list_topics(
                 topic=normalized_topic,
-                timeout=self._timeout_seconds,
+                timeout=self._request_timeout(),
             )
+        except (InvestigationCancelled, InvestigationDeadlineExceeded):
+            raise
         except Exception as exc:
+            deadline = current_investigation_deadline()
+            if deadline is not None:
+                deadline.checkpoint()
             raise KafkaDiagnosticError(
-                f"Unable to retrieve Kafka topic "
-                f"metadata for '{normalized_topic}'."
+                f"Unable to retrieve Kafka topic metadata for '{normalized_topic}'."
             ) from exc
 
-        topics = getattr(
-            metadata,
-            "topics",
-            {},
-        ) or {}
-
-        topic_metadata = topics.get(
-            normalized_topic
+        topics = (
+            getattr(
+                metadata,
+                "topics",
+                {},
+            )
+            or {}
         )
+
+        topic_metadata = topics.get(normalized_topic)
 
         if topic_metadata is None:
             return Evidence(
                 incident_id=incident_id,
                 source=EvidenceSource.KAFKA,
                 tool="get_topic_metadata",
-                summary=(
-                    f"Kafka topic {normalized_topic} "
-                    f"was not found."
-                ),
-                trust_level=(
-                    EvidenceTrustLevel.DIRECT_OBSERVATION
-                ),
+                summary=(f"Kafka topic {normalized_topic} was not found."),
+                trust_level=(EvidenceTrustLevel.DIRECT_OBSERVATION),
                 service="kafka",
-                raw_reference=(
-                    f"topic={normalized_topic}"
-                ),
+                raw_reference=(f"topic={normalized_topic}"),
                 metadata={
                     "topic": normalized_topic,
                     "exists": False,
@@ -243,15 +257,17 @@ class KafkaDiagnosticTool:
 
         if topic_error is not None:
             raise KafkaDiagnosticError(
-                f"Kafka returned an error for topic "
-                f"'{normalized_topic}': {topic_error}"
+                f"Kafka returned an error for topic '{normalized_topic}': {topic_error}"
             )
 
-        partitions_metadata = getattr(
-            topic_metadata,
-            "partitions",
-            {},
-        ) or {}
+        partitions_metadata = (
+            getattr(
+                topic_metadata,
+                "partitions",
+                {},
+            )
+            or {}
+        )
 
         partitions = []
         under_replicated = 0
@@ -285,14 +301,9 @@ class KafkaDiagnosticTool:
                 -1,
             )
 
-            is_under_replicated = (
-                len(isrs) < len(replicas)
-            )
+            is_under_replicated = len(isrs) < len(replicas)
 
-            leader_available = (
-                leader is not None
-                and int(leader) >= 0
-            )
+            leader_available = leader is not None and int(leader) >= 0
 
             if is_under_replicated:
                 under_replicated += 1
@@ -303,40 +314,20 @@ class KafkaDiagnosticTool:
             partitions.append(
                 {
                     "partition": int(partition_id),
-                    "leader": (
-                        int(leader)
-                        if leader is not None
-                        else None
-                    ),
-                    "replicas": [
-                        int(replica)
-                        for replica in replicas
-                    ],
-                    "isrs": [
-                        int(replica)
-                        for replica in isrs
-                    ],
-                    "under_replicated": (
-                        is_under_replicated
-                    ),
-                    "leader_available": (
-                        leader_available
-                    ),
+                    "leader": (int(leader) if leader is not None else None),
+                    "replicas": [int(replica) for replica in replicas],
+                    "isrs": [int(replica) for replica in isrs],
+                    "under_replicated": (is_under_replicated),
+                    "leader_available": (leader_available),
                 }
             )
 
         partition_count = len(partitions)
 
-        replication_factor = (
-            len(partitions[0]["replicas"])
-            if partitions
-            else 0
-        )
+        replication_factor = len(partitions[0]["replicas"]) if partitions else 0
 
         healthy = (
-            partition_count > 0
-            and under_replicated == 0
-            and unavailable_leaders == 0
+            partition_count > 0 and under_replicated == 0 and unavailable_leaders == 0
         )
 
         summary = (
@@ -352,24 +343,16 @@ class KafkaDiagnosticTool:
             source=EvidenceSource.KAFKA,
             tool="get_topic_metadata",
             summary=summary,
-            trust_level=(
-                EvidenceTrustLevel.DIRECT_OBSERVATION
-            ),
+            trust_level=(EvidenceTrustLevel.DIRECT_OBSERVATION),
             service="kafka",
-            raw_reference=(
-                f"topic={normalized_topic}"
-            ),
+            raw_reference=(f"topic={normalized_topic}"),
             metadata={
                 "topic": normalized_topic,
                 "exists": True,
                 "partition_count": partition_count,
                 "replication_factor": replication_factor,
-                "under_replicated_partitions": (
-                    under_replicated
-                ),
-                "unavailable_leaders": (
-                    unavailable_leaders
-                ),
+                "under_replicated_partitions": (under_replicated),
+                "unavailable_leaders": (unavailable_leaders),
                 "healthy": healthy,
                 "partitions": partitions,
             },
@@ -382,23 +365,21 @@ class KafkaDiagnosticTool:
         group_id: str = "finstream-anomaly-detector",
     ) -> Evidence:
         """Collect state and membership for an approved group."""
-        normalized_group = self._normalize_group(
-            group_id
-        )
+        normalized_group = self._normalize_group(group_id)
 
         try:
-            futures = (
-                self._admin.describe_consumer_groups(
-                    [normalized_group],
-                    request_timeout=(
-                        self._timeout_seconds
-                    ),
-                )
+            futures = self._admin.describe_consumer_groups(
+                [normalized_group],
+                request_timeout=self._request_timeout(),
             )
+        except (InvestigationCancelled, InvestigationDeadlineExceeded):
+            raise
         except Exception as exc:
+            deadline = current_investigation_deadline()
+            if deadline is not None:
+                deadline.checkpoint()
             raise KafkaDiagnosticError(
-                f"Unable to describe Kafka consumer "
-                f"group '{normalized_group}'."
+                f"Unable to describe Kafka consumer group '{normalized_group}'."
             ) from exc
 
         future = futures.get(normalized_group)
@@ -443,11 +424,14 @@ class KafkaDiagnosticTool:
                 None,
             )
 
-            topic_partitions = getattr(
-                assignment,
-                "topic_partitions",
-                [],
-            ) or []
+            topic_partitions = (
+                getattr(
+                    assignment,
+                    "topic_partitions",
+                    [],
+                )
+                or []
+            )
 
             assigned = [
                 {
@@ -474,9 +458,7 @@ class KafkaDiagnosticTool:
                         "host",
                         None,
                     ),
-                    "assigned_partitions": (
-                        assigned
-                    ),
+                    "assigned_partitions": (assigned),
                 }
             )
 
@@ -491,13 +473,9 @@ class KafkaDiagnosticTool:
             source=EvidenceSource.KAFKA,
             tool="get_consumer_group_state",
             summary=summary,
-            trust_level=(
-                EvidenceTrustLevel.DIRECT_OBSERVATION
-            ),
+            trust_level=(EvidenceTrustLevel.DIRECT_OBSERVATION),
             service="processor",
-            raw_reference=(
-                f"consumer-group={normalized_group}"
-            ),
+            raw_reference=(f"consumer-group={normalized_group}"),
             metadata={
                 "group_id": normalized_group,
                 "state": state,
@@ -514,30 +492,24 @@ class KafkaDiagnosticTool:
         topic: str = "transactions",
     ) -> Evidence:
         """Calculate committed-to-log-end lag for a consumer group."""
-        normalized_group = self._normalize_group(
-            group_id
-        )
-        normalized_topic = self._normalize_topic(
-            topic
-        )
+        normalized_group = self._normalize_group(group_id)
+        normalized_topic = self._normalize_topic(topic)
 
-        request = ConsumerGroupTopicPartitions(
-            normalized_group
-        )
+        request = ConsumerGroupTopicPartitions(normalized_group)
 
         try:
-            futures = (
-                self._admin.list_consumer_group_offsets(
-                    [request],
-                    request_timeout=(
-                        self._timeout_seconds
-                    ),
-                )
+            futures = self._admin.list_consumer_group_offsets(
+                [request],
+                request_timeout=self._request_timeout(),
             )
+        except (InvestigationCancelled, InvestigationDeadlineExceeded):
+            raise
         except Exception as exc:
+            deadline = current_investigation_deadline()
+            if deadline is not None:
+                deadline.checkpoint()
             raise KafkaDiagnosticError(
-                f"Unable to list committed offsets "
-                f"for '{normalized_group}'."
+                f"Unable to list committed offsets for '{normalized_group}'."
             ) from exc
 
         future = futures.get(normalized_group)
@@ -577,13 +549,10 @@ class KafkaDiagnosticTool:
                     f"{normalized_group} on "
                     f"{normalized_topic}."
                 ),
-                trust_level=(
-                    EvidenceTrustLevel.DIRECT_OBSERVATION
-                ),
+                trust_level=(EvidenceTrustLevel.DIRECT_OBSERVATION),
                 service="processor",
                 raw_reference=(
-                    f"consumer-group={normalized_group} "
-                    f"topic={normalized_topic}"
+                    f"consumer-group={normalized_group} topic={normalized_topic}"
                 ),
                 metadata={
                     "group_id": normalized_group,
@@ -604,33 +573,29 @@ class KafkaDiagnosticTool:
         }
 
         try:
-            latest_futures = (
-                self._admin.list_offsets(
-                    latest_requests,
-                    request_timeout=(
-                        self._timeout_seconds
-                    ),
-                )
+            latest_futures = self._admin.list_offsets(
+                latest_requests,
+                request_timeout=self._request_timeout(),
             )
+        except (InvestigationCancelled, InvestigationDeadlineExceeded):
+            raise
         except Exception as exc:
+            deadline = current_investigation_deadline()
+            if deadline is not None:
+                deadline.checkpoint()
             raise KafkaDiagnosticError(
-                f"Unable to retrieve Kafka log-end "
-                f"offsets for '{normalized_topic}'."
+                f"Unable to retrieve Kafka log-end offsets for '{normalized_topic}'."
             ) from exc
 
         latest_offsets = {}
 
-        for tp, latest_future in (
-            latest_futures.items()
-        ):
+        for tp, latest_future in latest_futures.items():
             result = self._future_result(
                 latest_future,
                 "list latest offsets",
             )
 
-            latest_offsets[
-                (tp.topic, tp.partition)
-            ] = int(result.offset)
+            latest_offsets[(tp.topic, tp.partition)] = int(result.offset)
 
         partitions = []
         total_lag = 0
@@ -642,21 +607,14 @@ class KafkaDiagnosticTool:
         ):
             current_offset = int(tp.offset)
 
-            log_end_offset = latest_offsets.get(
-                (tp.topic, tp.partition)
-            )
+            log_end_offset = latest_offsets.get((tp.topic, tp.partition))
 
-            if (
-                current_offset < 0
-                or log_end_offset is None
-                or log_end_offset < 0
-            ):
+            if current_offset < 0 or log_end_offset is None or log_end_offset < 0:
                 lag = None
                 unknown_offsets += 1
             else:
                 lag = max(
-                    log_end_offset
-                    - current_offset,
+                    log_end_offset - current_offset,
                     0,
                 )
                 total_lag += lag
@@ -664,12 +622,8 @@ class KafkaDiagnosticTool:
             partitions.append(
                 {
                     "partition": tp.partition,
-                    "current_offset": (
-                        current_offset
-                    ),
-                    "log_end_offset": (
-                        log_end_offset
-                    ),
+                    "current_offset": (current_offset),
+                    "log_end_offset": (log_end_offset),
                     "lag": lag,
                 }
             )
@@ -686,24 +640,17 @@ class KafkaDiagnosticTool:
             source=EvidenceSource.KAFKA,
             tool="get_consumer_lag",
             summary=summary,
-            trust_level=(
-                EvidenceTrustLevel.DIRECT_OBSERVATION
-            ),
+            trust_level=(EvidenceTrustLevel.DIRECT_OBSERVATION),
             service="processor",
             raw_reference=(
-                f"consumer-group={normalized_group} "
-                f"topic={normalized_topic}"
+                f"consumer-group={normalized_group} topic={normalized_topic}"
             ),
             metadata={
                 "group_id": normalized_group,
                 "topic": normalized_topic,
-                "partition_count": len(
-                    partitions
-                ),
+                "partition_count": len(partitions),
                 "total_lag": total_lag,
-                "unknown_offsets": (
-                    unknown_offsets
-                ),
+                "unknown_offsets": (unknown_offsets),
                 "partitions": partitions,
             },
         )
