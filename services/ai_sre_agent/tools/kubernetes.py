@@ -10,11 +10,32 @@ from kubernetes.config.config_exception import ConfigException
 from urllib3.exceptions import HTTPError
 
 from kubernetes import client, config
+from services.ai_sre_agent.diagnostic_timeout import (
+    effective_diagnostic_timeout,
+)
 from services.ai_sre_agent.models import (
     Evidence,
     EvidenceSource,
     EvidenceTrustLevel,
 )
+from services.ai_sre_agent.scoped_deadline_provider import (
+    current_investigation_deadline,
+)
+
+
+def _bounded_kubernetes_timeout() -> tuple[float, float]:
+    """Bound Kubernetes transport timeouts by the active deadline."""
+    deadline = current_investigation_deadline()
+
+    if deadline is None:
+        return (3, 10)
+
+    remaining = effective_diagnostic_timeout(
+        10.0,
+        deadline=deadline,
+    )
+
+    return (min(3.0, remaining), remaining)
 
 
 class KubernetesDiagnosticError(RuntimeError):
@@ -152,7 +173,7 @@ class KubernetesDiagnosticTool:
             deployment = self._apps_api.read_namespaced_deployment(
                 name=normalized_service,
                 namespace=self._namespace,
-                _request_timeout=(3, 10),
+                _request_timeout=_bounded_kubernetes_timeout(),
             )
         except (ApiException, HTTPError) as exc:
             raise KubernetesDiagnosticError(
@@ -213,7 +234,7 @@ class KubernetesDiagnosticTool:
             pod_list = self._core_api.list_namespaced_pod(
                 namespace=self._namespace,
                 label_selector=selector,
-                _request_timeout=(3, 10),
+                _request_timeout=_bounded_kubernetes_timeout(),
             )
         except (ApiException, HTTPError) as exc:
             raise KubernetesDiagnosticError(
@@ -276,7 +297,7 @@ class KubernetesDiagnosticTool:
             pod_list = self._core_api.list_namespaced_pod(
                 namespace=self._namespace,
                 label_selector=selector,
-                _request_timeout=(3, 10),
+                _request_timeout=_bounded_kubernetes_timeout(),
             )
         except (ApiException, HTTPError) as exc:
             raise KubernetesDiagnosticError(
@@ -328,7 +349,7 @@ class KubernetesDiagnosticTool:
         try:
             event_list = self._core_api.list_namespaced_event(
                 namespace=self._namespace,
-                _request_timeout=(3, 10),
+                _request_timeout=_bounded_kubernetes_timeout(),
             )
         except (ApiException, HTTPError) as exc:
             raise KubernetesDiagnosticError(
