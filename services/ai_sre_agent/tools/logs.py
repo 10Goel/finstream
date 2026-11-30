@@ -7,10 +7,16 @@ from typing import Any
 from kubernetes.client import ApiException
 from urllib3.exceptions import HTTPError
 
+from services.ai_sre_agent.diagnostic_timeout import (
+    effective_diagnostic_timeout,
+)
 from services.ai_sre_agent.models import (
     Evidence,
     EvidenceSource,
     EvidenceTrustLevel,
+)
+from services.ai_sre_agent.scoped_deadline_provider import (
+    current_investigation_deadline,
 )
 
 
@@ -23,6 +29,27 @@ _ALLOWED_LOG_SERVICES = {
     "processor",
     "producer",
 }
+
+
+def _log_request_timeout() -> tuple[float, float]:
+    deadline = current_investigation_deadline()
+
+    if deadline is None:
+        return (3, 10)
+
+    remaining = effective_diagnostic_timeout(
+        10.0,
+        deadline=deadline,
+    )
+
+    return (min(3.0, remaining), remaining)
+
+
+def _check_log_deadline() -> None:
+    deadline = current_investigation_deadline()
+
+    if deadline is not None:
+        deadline.checkpoint()
 
 
 class LogInvestigationTool:
@@ -84,13 +111,15 @@ class LogInvestigationTool:
             pod_list = self._core_api.list_namespaced_pod(
                 namespace=self._namespace,
                 label_selector=selector,
-                _request_timeout=(3, 10),
+                _request_timeout=_log_request_timeout(),
             )
         except (ApiException, HTTPError) as exc:
+            _check_log_deadline()
             raise LogDiagnosticError(
                 f"Unable to list Kubernetes pods for '{service}'."
             ) from exc
 
+        _check_log_deadline()
         pods = list(pod_list.items)
 
         if not pods:
@@ -162,12 +191,15 @@ class LogInvestigationTool:
                 since_seconds=since_minutes * 60,
                 tail_lines=max_lines,
                 previous=previous,
-                _request_timeout=(3, 10),
+                _request_timeout=_log_request_timeout(),
             )
         except (ApiException, HTTPError) as exc:
+            _check_log_deadline()
             raise LogDiagnosticError(
                 f"Unable to read Kubernetes logs for '{normalized_service}'."
             ) from exc
+
+        _check_log_deadline()
 
         if raw_logs is None:
             raw_logs = ""
