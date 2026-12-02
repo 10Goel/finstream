@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 import time
 import uuid
@@ -245,7 +246,12 @@ class SQLiteAlertInbox:
         lease_seconds: float = 300.0,
     ) -> dict | None:
         """Atomically claim one pending alert."""
-        if not 0 < lease_seconds <= 3600:
+        if (
+            isinstance(lease_seconds, bool)
+            or not isinstance(lease_seconds, (int, float))
+            or not math.isfinite(lease_seconds)
+            or not 0 < lease_seconds <= 3600
+        ):
             raise ValueError("Invalid lease duration.")
 
         connection = self._connect()
