@@ -1,5 +1,12 @@
 FROM python:3.12-slim
 
+ARG VCS_REF=unknown
+
+LABEL org.opencontainers.image.title="FinStream AI-SRE" \
+      org.opencontainers.image.description="Guarded FinStream AI-SRE investigation service" \
+      org.opencontainers.image.revision="${VCS_REF}" \
+      org.opencontainers.image.source="https://github.com/10Goel/finstream"
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app \
