@@ -6,7 +6,9 @@ import json
 import pytest
 
 from services.ai_sre_agent.investigation_deadline import (
+    InvestigationCancelled,
     InvestigationDeadline,
+    InvestigationDeadlineExceeded,
 )
 from services.ai_sre_agent.scoped_deadline_provider import (
     investigation_deadline_scope,
@@ -14,7 +16,6 @@ from services.ai_sre_agent.scoped_deadline_provider import (
 from services.ai_sre_agent.tools import prometheus as prometheus_module
 from services.ai_sre_agent.tools.prometheus import (
     PrometheusDiagnosticTool,
-    PrometheusQueryError,
 )
 
 
@@ -112,7 +113,7 @@ def test_expired_deadline_prevents_http_request(monkeypatch):
     with investigation_deadline_scope(deadline):
         clock.now += 3.0
 
-        with pytest.raises(PrometheusQueryError):
+        with pytest.raises(InvestigationDeadlineExceeded):
             tool.get_service_health(
                 incident_id="inc-test",
                 service="api",
@@ -143,7 +144,7 @@ def test_cancelled_deadline_prevents_http_request(monkeypatch):
     with investigation_deadline_scope(deadline):
         cancelled[0] = True
 
-        with pytest.raises(PrometheusQueryError):
+        with pytest.raises(InvestigationCancelled):
             tool.get_service_health(
                 incident_id="inc-test",
                 service="api",

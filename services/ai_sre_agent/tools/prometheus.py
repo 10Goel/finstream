@@ -12,6 +12,10 @@ from urllib.request import urlopen
 from services.ai_sre_agent.diagnostic_timeout import (
     effective_diagnostic_timeout,
 )
+from services.ai_sre_agent.investigation_deadline import (
+    InvestigationCancelled,
+    InvestigationDeadlineExceeded,
+)
 from services.ai_sre_agent.models import (
     Evidence,
     EvidenceSource,
@@ -92,7 +96,11 @@ class PrometheusDiagnosticTool:
 
         try:
             payload = self._request_json(url)
-        except PrometheusQueryError:
+        except (
+            PrometheusQueryError,
+            InvestigationCancelled,
+            InvestigationDeadlineExceeded,
+        ):
             raise
         except Exception as exc:
             raise PrometheusQueryError("Prometheus request failed.") from exc
