@@ -22,11 +22,11 @@ RUN groupadd --gid 10001 finstream \
 
 WORKDIR /app
 
-COPY requirements.txt /app/requirements.txt
+COPY docker/ai-sre/requirements.lock /app/requirements.lock
 
 RUN python -m pip install \
     --no-cache-dir \
-    -r /app/requirements.txt
+    -r /app/requirements.lock
 
 COPY --chown=10001:10001 services /app/services
 COPY --chown=10001:10001 docs/runbooks /app/docs/runbooks
