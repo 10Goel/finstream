@@ -47,6 +47,15 @@ jobs:
       - name: Audit Python dependencies
         run: pip-audit -r requirements.txt
 
+      - name: Audit locked AI-SRE dependencies
+        run: >-
+          python -m pip_audit
+          --no-deps
+          -r docker/ai-sre/requirements.lock
+          --vulnerability-service osv
+          --timeout 60
+          --progress-spinner off
+
         # Validate installed dependencies
       - name: Validate dependency compatibility
         run: python -m pip check
@@ -90,6 +99,7 @@ jobs:
           - api
           - producer
           - processor
+          - ai-sre
 
     steps:
       - name: Checkout repository
@@ -102,6 +112,18 @@ jobs:
             -t finstream-${{ matrix.service }}:ci \
             .
 
+      - name: Verify AI-SRE container imports
+        if: matrix.service == 'ai-sre'
+        run: |
+          docker run --rm \
+            --network none \
+            --read-only \
+            --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --user 10001:10001 \
+            --entrypoint python \
+            finstream-ai-sre:ci \
+            -c "import services.ai_sre_agent.production; import services.ai_sre_agent.alert_worker_sigterm_cli; print('PASS: AI-SRE imports')"
 
   smoke-test:
     name: Full Stack Smoke Test
