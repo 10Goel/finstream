@@ -34,7 +34,7 @@ echo "PASS: No automatic container restart"
 service_account=$("$K" -n "$NAMESPACE" get job "$JOB" \
   -o jsonpath='{.spec.template.spec.serviceAccountName}')
 
-test "$service_account" = "ai-sre-agent"
+test "$service_account" = "ai-sre-worker"
 echo "PASS: Dedicated service account"
 
 pods=$("$K" -n "$NAMESPACE" get pods \
