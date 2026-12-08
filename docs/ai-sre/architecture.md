@@ -263,15 +263,30 @@ The model must not be allowed to manufacture citations, grant itself tools or tr
 
 ### 8.1 API integration
 
-The deployed AI-SRE service is a separate FastAPI application with a Uvicorn factory entrypoint:
+The deployed AI-SRE FastAPI application conditionally registers `POST /internal/alerts` as its authenticated alert-ingestion endpoint.
 
-```text
-services.ai_sre_agent.production:create_production_app
-```
+The application uses the Uvicorn factory entrypoint:
 
-Port `8010` is exposed by the AI-SRE Service. The observed `/health` and `/metrics` endpoints returned HTTP 200 following the release rollout. The code and previous design also identify `POST /webhooks/alertmanager` as the alert-ingestion route; its exact accepted schema, responses and authentication behavior must be taken from the current route tests/source. Do **not** assume that all proposed incident query or approval endpoints in the original architecture were implemented.
+`services.ai_sre_agent.production:create_production_app`
 
-The deployment references the `ai-sre-webhook-auth` Secret and an inbox SQLite path. Secret values must not appear in logs, documentation or reports.
+The Kubernetes Deployment obtains the webhook token from
+the `ai-sre-webhook-auth` Secret. The token must never be
+included in logs, documentation, or diagnostic output.
+
+The handler enforces a maximum request body of 1 MiB and
+a maximum batch size of 128 alerts. Invalid payloads are
+rejected, while transient ingestion failures return HTTP
+503 with a Retry-After header.
+
+The route is registered only when an alert webhook token is configured. If the token is absent, the endpoint is not registered. When the route is enabled, the alert handler validates the supplied token using constant-time comparison and rejects unauthorized requests with HTTP 401.
+
+The runtime requires a durable alert inbox when webhook ingestion is enabled.
+
+The `/health` and `/metrics` endpoints remain separately available. Successful health checks do not independently verify webhook delivery, alert persistence or worker execution.
+
+The remediation package contains authorization, permit, safety, execution-arm, registry, audit and Kubernetes transport components. The inspected production application composition does not directly instantiate or expose these components. This does not establish that all remediation safety or execution workflows have been validated for live use.
+
+The manual alert worker remains suspended; automated remediation is not an enabled production capability.
 
 ### 8.2 Manual worker as a safety control
 
