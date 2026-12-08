@@ -85,3 +85,54 @@ branch pending completion of final documentation and
 acceptance checks.
 
 Merging into `main` is intentionally deferred.
+
+## Runtime Restart Investigation — 8 December 2026
+
+### Observed event
+
+The AI-SRE Pod recorded two historical container restarts.
+The latest termination occurred on 8 December 2026 at
+14:32:36 UTC with exit code 255 and reason `Unknown`.
+
+### Infrastructure evidence
+
+The local kind control-plane container started at
+14:32:31 UTC.
+
+Kubelet initialization began at approximately 14:32:33
+UTC. Initial attempts failed while containerd was
+unavailable or not initialized.
+
+The Kubernetes API server was temporarily unreachable
+during node startup.
+
+Multiple FinStream workloads subsequently started at
+approximately 14:32:54–56 UTC.
+
+### Diagnosis
+
+The synchronized application start times and kubelet
+startup evidence strongly support a shared local
+Kubernetes infrastructure restart.
+
+No application-specific fault was established.
+The upstream trigger of the kind-node restart remains
+undetermined.
+
+### Recovery verification
+
+- Kubernetes node reported Ready.
+- MemoryPressure, DiskPressure and PIDPressure were False.
+- AI-SRE Deployment was available.
+- AI-SRE health and metrics endpoints returned HTTP 200.
+- No current resource-pressure condition was reported.
+
+### Operational disposition
+
+No AI-SRE application or resource-limit change is
+required based on this evidence.
+
+Preserve existing release configuration and persistent
+storage. Continue normal monitoring.
+
+The manual alert worker must remain suspended.
