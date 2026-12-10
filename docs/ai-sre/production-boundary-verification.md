@@ -88,3 +88,67 @@ enabled or verified production capability.
 - Review remaining security and operational acceptance gates.
 - Retain manual worker suspension until explicitly approved.
 - Do not merge feature/ai-sre-agent into main prematurely.
+
+## Live RBAC verification — 8 December 2026
+
+The live `kind-finstream` cluster was inspected using
+Kubernetes Role and RoleBinding queries.
+
+### Namespace-scoped diagnostic permissions
+
+Both `ai-sre-diagnostics` and
+`ai-sre-worker-diagnostics` allow only:
+
+- `get` on `apps/deployments`
+- `list` on core `pods`
+- `list` on core `events`
+- `get` on core `pods/log`
+
+No additional rules were present in the inspected Roles.
+
+### RoleBinding separation
+
+The live RoleBindings establish:
+
+- `ai-sre-diagnostics` -> `ai-sre-agent`
+- `ai-sre-worker-diagnostics` -> `ai-sre-worker`
+
+Each binding references its corresponding namespace-scoped
+Role in the `finstream` namespace.
+
+The namespace listing contained two Roles and two
+RoleBindings, matching the inspected diagnostic resources.
+
+### Authorization results
+
+Previous live authorization checks denied the tested
+create, update, patch and delete operations.
+
+Additional checks denied the tested Pod execution,
+attachment and port-forward permissions.
+
+Wildcard authorization was not granted to either
+service account.
+
+No ClusterRoleBinding directly referencing either
+AI-SRE service account was observed in the earlier audit.
+
+### Runtime confirmation
+
+- Investigation Deployment: 1/1 available
+- Investigation Pod: Running and Ready
+- Historical Pod restarts: 2
+- Manual alert worker Job: suspended
+- Working branch: feature/ai-sre-agent
+
+### Verification limits
+
+These results confirm the inspected Kubernetes RBAC
+configuration and tested authorization boundaries.
+
+They do not constitute an exhaustive review of external
+credentials, indirect code execution, or every possible
+Kubernetes authorization path.
+
+No autonomous remediation capability has been enabled
+or verified through these checks.
