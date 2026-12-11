@@ -152,3 +152,269 @@ Kubernetes authorization path.
 
 No autonomous remediation capability has been enabled
 or verified through these checks.
+
+## Live PostgreSQL least-privilege verification — 10 December 2026
+
+### Verification method
+
+An authenticated PostgreSQL connection was established from
+the running AI-SRE Kubernetes Pod using its configured
+dedicated database credentials.
+
+The audit used read-only SQL queries to inspect session
+settings, role attributes and effective object privileges.
+
+### Verified database identity
+
+- Database: finstream
+- Database user: finstream_ai_sre
+- Transaction read-only: on
+
+### Verified role attributes
+
+- SUPERUSER: false
+- CREATEDB: false
+- CREATEROLE: false
+- REPLICATION: false
+- BYPASSRLS: false
+
+### Verified effective privileges
+
+- Database CREATE: denied
+- Public schema CREATE: denied
+- public.transactions SELECT: allowed
+- public.transactions INSERT: denied
+- public.transactions UPDATE: denied
+- public.transactions DELETE: denied
+- pg_read_all_stats membership: enabled
+
+### Acceptance result
+
+PASS: The tested database and schema creation
+privileges were denied.
+
+PASS: The tested transaction-table write
+privileges were denied.
+
+PASS: Transaction-table SELECT was allowed.
+
+PASS: The diagnostic session was read-only.
+
+The live results support the intended database
+least-privilege boundary for the tested operations.
+
+### Remaining limitations
+
+- pg_read_all_stats membership requires a necessity review.
+- Other database objects and indirect access paths
+  were not exhaustively audited.
+- No database privilege changes were performed.
+- No autonomous remediation was enabled.
+
+## Kubernetes Secret and network exposure audit — 10 December 2026
+
+### Kubernetes Secret-read authorization
+
+The following operations were checked against both
+`ai-sre-agent` and `ai-sre-worker` service accounts:
+
+- get secrets: denied
+- list secrets: denied
+- watch secrets: denied
+
+All six tested authorization checks returned `no`.
+
+This supports the intended least-privilege boundary
+for direct Kubernetes Secret API access.
+
+It does not establish that credentials injected into
+containers are inaccessible to application processes,
+or exclude indirect access through other identities.
+
+### Network exposure
+
+The `ai-sre-agent` Service was verified as:
+
+- Type: ClusterIP
+- Port: 8010
+- External LoadBalancer IP: none
+
+No NetworkPolicy resources were found in the
+`finstream` namespace.
+
+Therefore, Kubernetes NetworkPolicy-based ingress
+and egress isolation has not been established.
+
+### Outstanding network security work
+
+- Identify the cluster networking implementation.
+- Verify whether NetworkPolicy enforcement is supported.
+- Inventory necessary ingress and egress connections.
+- Design a least-privilege NetworkPolicy.
+- Test required connectivity and prohibited traffic.
+- Preserve the existing deployment and worker safety controls.
+
+No NetworkPolicy was applied during this audit.
+The manually activated alert worker remains suspended.
+Autonomous remediation remains outside the verified
+production capability.
+
+## Kindnet NetworkPolicy enforcement verification — 10 December 2026
+
+### Test environment
+
+- Cluster: kind-finstream
+- Temporary namespace: finstream-netpol-audit
+- Server: nginx:1.27-alpine, TCP port 80
+- Client: busybox:1.36
+- Test server Pod IP: 10.244.0.14
+- Policy: deny-test-server
+
+### Verified results
+
+1. Baseline Pod-to-Pod HTTP connectivity succeeded.
+   Exit code: 0.
+
+2. A NetworkPolicy selecting the server Pod with empty
+   ingress rules blocked the tested connection.
+   The client timed out with exit code 1.
+
+3. Updating the policy to explicitly allow ingress from
+   Pods labeled app=test-client on TCP port 80 restored
+   connectivity.
+   Exit code: 0.
+
+4. The temporary namespace was deleted after testing.
+
+### Acceptance conclusion
+
+PASS: Kindnet enforced the tested deny-ingress rule.
+
+PASS: Kindnet enforced the tested selective allow-ingress rule.
+
+The results demonstrate functional ingress enforcement
+in the isolated local test environment.
+
+### Limitations
+
+- Egress enforcement has not yet been tested.
+- DNS and external-network behavior were not tested.
+- No NetworkPolicy was applied to the finstream namespace.
+- Production workload connectivity and isolation have
+  not yet been validated.
+
+The AI-SRE manual worker remains suspended.
+Autonomous remediation remains outside the verified
+production capability.
+
+## AI-SRE dependency connectivity audit — 10 December 2026
+
+### Verification scope
+
+Non-mutating connectivity tests were executed from the
+running AI-SRE Kubernetes Deployment in kind-finstream.
+
+The tests verified name resolution and TCP connectivity
+for selected internal services, plus HTTP connectivity
+to the configured Ollama model-provider endpoint.
+
+### Internal TCP connectivity
+
+| Dependency | Port | Result |
+| --- | --- | --- |
+| Kafka | 9092 | PASS |
+| PostgreSQL | 5432 | PASS |
+| Prometheus | 9090 | PASS |
+| Alertmanager | 9093 | PASS |
+| FinStream API | 8000 | PASS |
+
+All five TCP connection attempts succeeded.
+
+These checks establish basic network reachability.
+They do not establish complete application-protocol
+functionality or authentication correctness.
+
+### Ollama connectivity
+
+The configured FINSTREAM_OLLAMA_URL was used to
+request the Ollama /api/version endpoint.
+
+- HTTP status: 200
+- Version response: valid JSON with a version string
+- Result: PASS
+
+This confirms HTTP reachability to the model provider.
+Model inference was not exercised by this test.
+
+### Operational safeguards
+
+- AI-SRE Deployment rollout: successful
+- Manual alert worker Job: suspended
+- FinStream NetworkPolicy resources: none
+- Git whitespace validation: passed
+
+### Acceptance conclusion
+
+PASS: All tested internal dependency TCP connections
+were successfully established.
+
+PASS: The configured Ollama HTTP endpoint responded.
+
+PASS: The existing AI-SRE deployment remained healthy.
+
+PASS: Manual worker suspension was preserved.
+
+No production NetworkPolicy was applied, and no
+autonomous remediation capability was enabled.
+
+### Remaining network security work
+
+- Inventory required application ingress and egress.
+- Identify dependencies outside the Kubernetes cluster.
+- Prepare least-privilege NetworkPolicy manifests.
+- Validate policy behavior before production rollout.
+- Preserve existing application and worker safeguards.
+
+## Worker termination and ingress checkpoint — 11 December 2026
+
+### Worker termination
+
+- SIGTERM handling is explicitly scoped to worker execution.
+- The previous signal handler is restored on scope exit.
+- SIGTERM uses a BaseException-derived termination signal.
+- The worker does not acknowledge completion or ordinary failure
+  when this termination signal propagates.
+- The SIGTERM-aware CLI returns exit code 143.
+- Focused termination and recovery tests passed.
+- Actual Kubernetes in-flight SIGTERM and subsequent lease
+  recovery remain to be integration-tested.
+
+### Regression verification
+
+- Ruff: passed.
+- Full pytest suite: 1057 passed.
+- One existing Starlette deprecation warning.
+- pip check: no broken requirements.
+- Git whitespace verification: passed.
+
+### NetworkPolicy verification
+
+- The ai-sre-ingress policy is installed in finstream.
+- The live policy matches the reviewed ingress manifest.
+- Prometheus and Alertmanager are permitted by Pod labels.
+- An observed kind control-plane IP is permitted for TCP 8010.
+- Unauthorized test-Pod ingress was blocked.
+- Prometheus scraping remained healthy under the policy.
+- The policy does not restrict AI-SRE egress.
+
+### Outstanding limitations
+
+- The control-plane IP is specific to the local kind cluster
+  and must be reviewed after cluster recreation.
+- End-to-end Alertmanager webhook delivery under the policy
+  remains to be demonstrated.
+- Real in-flight worker termination and lease recovery remain
+  to be integration-tested.
+- No autonomous remediation is authorized.
+- The manual alert worker Job remains suspended.
+- This checkpoint does not authorize merging into main.
