@@ -418,3 +418,63 @@ autonomous remediation capability was enabled.
 - No autonomous remediation is authorized.
 - The manual alert worker Job remains suspended.
 - This checkpoint does not authorize merging into main.
+
+## Synthetic alert normalization and durable persistence — 11 December 2026
+
+### Verification
+
+A controlled FinStreamHighAPILatency warning alert was submitted
+to Alertmanager using the supported alert-ingestion flow.
+
+The durable AI-SRE inbox subsequently contained a new pending
+incident with the expected normalized alert fields:
+
+- Alert name: FinStreamHighAPILatency
+- Status: firing
+- Severity: warning
+- Affected service: api
+
+The incident was created shortly after the synthetic alert
+submission. This provides strong timing and payload correlation,
+although an exact audit-marker match was unavailable.
+
+### Normalization contract
+
+The normalization implementation accepts an explicit set of
+supported alert types and maps them to approved services and
+severities.
+
+The normalized Incident model does not preserve arbitrary
+Alertmanager labels.
+
+The synthetic finstream_audit_id label is therefore not retained
+in the serialized durable inbox incident.
+
+Durable deduplication uses the fingerprint and alert start time.
+
+No production normalization or persistence changes were needed.
+
+### Worker safety
+
+- The manual alert worker Job remained suspended.
+- The inspected incident remained pending.
+- No worker processing attempts were recorded.
+- No autonomous remediation was enabled.
+
+### Quality checks
+
+- Focused normalization, webhook and inbox tests: 61 passed.
+- Ruff: passed.
+- pip check: passed.
+- One non-blocking Starlette TestClient deprecation warning.
+
+### Acceptance
+
+PASS: Supported alert normalization and durable persistence
+were verified within the tested scope.
+
+LIMITATION: Exact synthetic audit-marker retention was not
+available under the existing normalized incident schema.
+
+Worker processing and investigation completion were not
+exercised in this checkpoint.
