@@ -478,3 +478,38 @@ available under the existing normalized incident schema.
 
 Worker processing and investigation completion were not
 exercised in this checkpoint.
+
+## Kubernetes-initiated SIGTERM acceptance — 12 December 2026
+
+An isolated Pod using the verified AI-SRE worker image
+was created with Python running as PID 1.
+
+The Pod installed the production SIGTERM shutdown handler.
+Kubernetes Pod deletion was requested with a 30-second
+termination grace period.
+
+Captured logs confirmed:
+
+- Python was running as PID 1.
+- The termination handler was installed.
+- The kubelet-initiated SIGTERM was handled.
+- Controlled graceful shutdown was initiated.
+
+The isolated audit Pod was subsequently confirmed absent.
+
+The manually configured worker Job remained suspended.
+No worker Job Pods were created.
+
+The AI-SRE Deployment rollout remained healthy.
+
+Acceptance: PASS for isolated Kubernetes-initiated
+SIGTERM handling.
+
+Limitations:
+
+- No production alert investigation was executed.
+- No production worker Job was resumed.
+- No production SQLite lease was modified.
+- Production-shaped shutdown and recovery integration
+  remain outstanding.
+- Autonomous remediation remains disabled.
