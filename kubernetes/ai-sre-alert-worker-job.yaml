@@ -29,7 +29,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
       - name: ai-sre-alert-worker
-        image: finstream-ai-sre:worker-candidate
+        image: finstream-ai-sre:worker-verified-26ee32b
         imagePullPolicy: IfNotPresent
         securityContext:
           allowPrivilegeEscalation: false
