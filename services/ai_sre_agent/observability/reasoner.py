@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Protocol
 
+from services.ai_sre_agent.investigation_deadline import InvestigationDeadline
 from services.ai_sre_agent.observability.metrics import (
     AiSreMetrics,
 )
@@ -22,6 +23,7 @@ class CandidateSelector(Protocol):
         constraints: Any,
         documentation_context: tuple[Any, ...] = (),
         historical_context: tuple[Any, ...] = (),
+        deadline: InvestigationDeadline | None = None,
     ) -> CandidateSelectionOutcome: ...
 
 
@@ -43,12 +45,19 @@ class ObservedReasoner:
         constraints: Any,
         documentation_context: tuple[Any, ...] = (),
         historical_context: tuple[Any, ...] = (),
+        deadline: InvestigationDeadline | None = None,
     ) -> CandidateSelectionOutcome:
+        if deadline is not None:
+            deadline.checkpoint()
+
         outcome = self._reasoner.select(
             constraints=constraints,
             documentation_context=documentation_context,
             historical_context=historical_context,
         )
+
+        if deadline is not None:
+            deadline.checkpoint()
 
         decision = "abstain" if outcome.abstained else "select"
 
