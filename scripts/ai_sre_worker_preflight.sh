@@ -5,7 +5,7 @@ K="${K:-$HOME/.local/bin/kubectl-1.34}"
 
 NAMESPACE="finstream"
 JOB="ai-sre-alert-worker-manual"
-IMAGE="finstream-ai-sre:worker-candidate"
+IMAGE="finstream-ai-sre:worker-verified-26ee32b"
 
 echo "=== FinStream AI-SRE Worker Preflight ==="
 
