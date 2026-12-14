@@ -57,7 +57,7 @@ row counts were checked during the rehearsal.
 
 At the latest documented validation checkpoint:
 
-- 1,057 Python tests passed
+- 1,065 Python tests passed
 - Ruff checks passed
 - Python dependency compatibility passed
 - Locked AI-SRE dependency vulnerability audit passed
@@ -136,3 +136,28 @@ Preserve existing release configuration and persistent
 storage. Continue normal monitoring.
 
 The manual alert worker must remain suspended.
+
+## Release Reconciliation — 14 December 2026
+
+| Component | Recorded revision or image |
+| --- | --- |
+| Deployed investigator | `finstream-ai-sre:rc-702318e9184a` |
+| Configured manual worker | `finstream-ai-sre:worker-verified-26ee32b` |
+| Isolated E2E worker | `finstream-ai-sre:worker-e2e-fixed-69b2cd2` |
+| Source revision at acceptance review | `fdb20b0` |
+
+The source repository contains deadline-enforcement and
+readiness-gate changes that postdate the deployed
+investigator release.
+
+The isolated E2E worker image must not be represented as
+the currently configured manual worker image.
+
+The local cluster reported all nine Deployments available,
+all three PVCs Bound, and no manual worker Pods.
+
+Final release image alignment and remote CI verification
+remain outstanding.
+
+Further acceptance evidence is recorded in
+[Production Boundary Verification](production-boundary-verification.md).

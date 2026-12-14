@@ -513,3 +513,83 @@ Limitations:
 - Production-shaped shutdown and recovery integration
   remain outstanding.
 - Autonomous remediation remains disabled.
+
+## Isolated worker E2E and deadline acceptance — 14 December 2026
+
+### Recorded isolated worker verification
+
+A controlled investigation was executed using the isolated
+worker image:
+
+`finstream-ai-sre:worker-e2e-fixed-69b2cd2`
+
+The recorded acceptance results were:
+
+- Worker exit code: 0.
+- One synthetic alert processed.
+- Durable delivery state: completed.
+- Processing attempts: 1.
+- No duplicate claim observed.
+- Production SQLite PVC excluded from the isolated test.
+
+This test demonstrates successful bounded worker execution
+within the isolated acceptance environment.
+
+### Deadline enforcement
+
+Commit `1820696` introduced deadline enforcement at the
+observed reasoner boundary.
+
+Commit `69b2cd2` added multi-source deadline integration
+verification.
+
+Commit `21073e1` added regression coverage for durable
+investigation failure persistence.
+
+### Readiness gate alignment
+
+Commit `fdb20b0` aligned the worker readiness gates with
+the previously verified manual worker image.
+
+The latest recorded local validation included:
+
+- 1,065 Python tests passed.
+- Ruff passed.
+- Python dependency compatibility passed.
+- Worker migration gate passed.
+- Worker runtime gate passed.
+- Worker execution readiness gate passed.
+- Git whitespace checks passed.
+
+### Runtime reconciliation
+
+The subsequently inspected local cluster reported:
+
+- All nine Deployments available.
+- All three persistent volume claims Bound.
+- AI-SRE investigator image:
+  `finstream-ai-sre:rc-702318e9184a`.
+- Manual worker image:
+  `finstream-ai-sre:worker-verified-26ee32b`.
+- Manual worker Job suspended.
+- No manual worker Pods present.
+
+The isolated deadline-fixed worker image is not the
+currently configured manual worker image.
+
+### Acceptance limitations
+
+- The isolated E2E result does not establish in-flight
+  SIGTERM and durable lease recovery.
+- The investigator and configured manual worker images
+  predate the latest deadline-enforcement fix.
+- Final release image reconciliation remains outstanding.
+- Full AI-SRE egress restriction remains outstanding.
+- PostgreSQL statistics privilege review remains open.
+- Remote CI for the latest source revision is pending.
+- Autonomous remediation is not enabled.
+
+The existing Deployment, persistent storage and suspended
+manual worker remain unchanged.
+
+This checkpoint does not authorize merging into main.

@@ -1,7 +1,7 @@
 # FinStream AI-SRE Architecture
 
 **Architecture status:** Implemented investigation platform with guarded manual worker; autonomous remediation is not implemented or verified
-**Documentation updated:** 8 December 2026
+**Documentation updated:** 14 December 2026
 **Repository:** [10Goel/finstream](https://github.com/10Goel/finstream)
 **Working branch at last verification:** `feature/ai-sre-agent`
 **Evidence basis:** Repository paths, terminal outputs, benchmark summaries, and Kubernetes/CI checks supplied during FinStream development. Items not verified directly against the current repository are marked as such.
@@ -28,7 +28,7 @@ The development environment is WSL Ubuntu on Windows with Docker and a local `ki
 | Historical incident memory | Implemented | SQLite history database and deterministic retrieval; persistent database validated in running pod |
 | Model provider | Implemented | Ollama provider; `qwen3:1.7b` used in recorded local benchmarks |
 | Grounded reasoning and safe abstention | Implemented/tested | Recorded deterministic gates and real-model benchmark passes; see §12 |
-| Alertmanager webhook and inbox/worker code | Implemented with controlled execution | Webhook token configured; alert inbox SQLite file exists; manual worker CLI and suspended Job verified. End-to-end live alert handling beyond recorded tests should be demonstrated separately |
+| Alertmanager webhook and inbox/worker code | Implemented with controlled execution | Webhook token configured; alert inbox SQLite file exists; manual worker CLI and suspended Job verified. Synthetic alert persistence and isolated worker E2E subsequently passed; in-flight termination and lease recovery remain unverified |
 | AI-SRE security | Implemented/verified in local cluster | Dedicated ServiceAccounts, restricted Kubernetes access, UID/GID 10001, read-only root filesystem, dropped capabilities, RuntimeDefault seccomp |
 | Container release and CI | Implemented/verified | Exact Git revision OCI label, pinned AI-SRE dependency lock, successful GitHub Actions workflow including AI-SRE image build |
 | Human-approved remediation executor | **Not verified as implemented** | Architectural design only; no evidence of an enabled write-capable remediation service |
@@ -374,7 +374,7 @@ The latest supplied terminal output showed:
 
 ```text
 Ruff:                All checks passed
-pytest:              1057 passed, 1 warning
+pytest:              1065 passed, 1 warning
 pip check:           No broken requirements found
 git diff --check:    Clean
 ```
@@ -525,7 +525,7 @@ The prior draft’s `M10.1`–`M10.16` checklist was an early proposed ordering.
 ### 18.2 Further proof and work before calling the system complete
 
 - Confirm the precise public API inventory from current FastAPI routes and tests.
-- Verify webhook-to-inbox-to-worker behavior in a controlled, explicitly authorized live test (if desired), including retries, cancellation, duplicates and worker suspension restoration.
+- Preserve the recorded synthetic alert-ingestion and isolated worker E2E acceptance evidence; complete or explicitly scope out in-flight SIGTERM and durable lease recovery verification.
 - Reconcile documentation against the actual implementation line by line, particularly any claims about Git diagnostics or approval/remediation.
 - Resolve or document the remaining Starlette/httpx deprecation warning without unsafe package changes.
 - Consider automated documentation validation, release provenance checks, and safe periodic backup integrity testing.
