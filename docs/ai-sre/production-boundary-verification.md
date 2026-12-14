@@ -593,3 +593,108 @@ The existing Deployment, persistent storage and suspended
 manual worker remain unchanged.
 
 This checkpoint does not authorize merging into main.
+
+## Final security acceptance — 14 December 2026
+
+### Kubernetes authorization reconciliation
+
+The investigator and manual worker use separate
+ServiceAccounts, Roles and RoleBindings.
+
+The final authorization matrix included the standard
+service-account groups.
+
+Verified results:
+
+- Required diagnostic authorization checks: 16/16 allowed.
+- Prohibited authorization checks: 46/46 denied.
+- Additional unnecessary read checks: 4/4 denied.
+
+The Roles permit Deployment get, Pod and Event list,
+and Pod log get within the FinStream namespace.
+
+The Roles do not impose resourceNames restrictions.
+
+No Kubernetes authorization changes were required.
+
+### DNS and dependency connectivity
+
+A temporary Kafka hostname resolution failure was observed.
+
+Subsequent verification established:
+
+- CoreDNS replicas available: 2/2.
+- Internal DNS checks: 15/15 passed across three workloads.
+- Kafka Service hostname connectivity passed.
+- Kafka Service ClusterIP connectivity passed.
+- Kafka metadata retrieval passed.
+- Both approved Kafka topics existed.
+
+CoreDNS logs contained Kubernetes API connectivity and
+upstream DNS forwarding timeouts.
+
+A shared local infrastructure interruption is a plausible
+contributing factor, but the initiating cause was not proven.
+
+No infrastructure restart or configuration change was
+required to restore the tested connectivity.
+
+### Kafka diagnostic metadata safety
+
+The effective Kafka broker configuration reported
+auto.create.topics.enable=true.
+
+Commit `684cfe2` removed named-topic metadata requests
+from the diagnostic topic lookup.
+
+The implementation now retrieves existing metadata and
+filters approved topics locally.
+
+Verification:
+
+- Three new metadata safety tests passed.
+- All 28 Kafka diagnostic tests passed.
+- All 1,068 Python regression tests passed.
+- Ruff passed.
+- Python dependency compatibility passed.
+- Git whitespace validation passed.
+
+This correction eliminates the identified named-topic
+automatic-creation trigger.
+
+It does not establish broker-level write authorization
+isolation or a live missing-topic integration test.
+
+### Initial local release scope
+
+The proposed initial release retains:
+
+- Read-only investigation operations.
+- Dedicated diagnostic identities.
+- Investigator ingress restrictions.
+- Explicitly suspended manual worker.
+- Existing persistent storage safeguards.
+
+The following limitations remain documented:
+
+- Full egress isolation is deferred.
+- PostgreSQL pg_read_all_stats is retained as a privilege
+  exception for connection-state diagnostics.
+- Live in-flight SIGTERM and durable lease recovery
+  remain unverified.
+- Autonomous remediation is not enabled.
+- High availability and production cloud deployment
+  are outside the initial local release scope.
+
+### Acceptance conclusion
+
+PASS: Source-level security and operational acceptance
+within the inspected and tested local release scope.
+
+PENDING: Remote CI, final image provenance, release
+alignment and post-rollout runtime verification.
+
+The deployed investigator and configured suspended worker
+images predate the latest Kafka safety correction.
+
+This checkpoint does not authorize merging into main.

@@ -374,7 +374,7 @@ The latest supplied terminal output showed:
 
 ```text
 Ruff:                All checks passed
-pytest:              1065 passed, 1 warning
+pytest:              1068 passed, 1 warning
 pip check:           No broken requirements found
 git diff --check:    Clean
 ```
@@ -524,7 +524,7 @@ The prior draft’s `M10.1`–`M10.16` checklist was an early proposed ordering.
 
 ### 18.2 Further proof and work before calling the system complete
 
-- Confirm the precise public API inventory from current FastAPI routes and tests.
+- Preserve the verified HTTP route inventory: GET /health, GET /metrics and conditional authenticated POST /internal/alerts. Swagger UI, ReDoc and OpenAPI are disabled.
 - Preserve the recorded synthetic alert-ingestion and isolated worker E2E acceptance evidence; complete or explicitly scope out in-flight SIGTERM and durable lease recovery verification.
 - Reconcile documentation against the actual implementation line by line, particularly any claims about Git diagnostics or approval/remediation.
 - Resolve or document the remaining Starlette/httpx deprecation warning without unsafe package changes.
