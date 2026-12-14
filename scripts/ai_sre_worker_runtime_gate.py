@@ -101,7 +101,7 @@ def main() -> int:
     container = pod["containers"][0]
 
     check(
-        container["image"] == "finstream-ai-sre:worker-candidate",
+        container["image"] == "finstream-ai-sre:worker-verified-26ee32b",
         "Candidate image configured",
     )
 

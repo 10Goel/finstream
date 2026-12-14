@@ -11,7 +11,7 @@ NAMESPACE = "finstream"
 JOB = "ai-sre-alert-worker-manual"
 DEPLOYMENT = "ai-sre-agent"
 IDENTITY = "system:serviceaccount:finstream:ai-sre-worker"
-IMAGE = "finstream-ai-sre:worker-candidate"
+IMAGE = "finstream-ai-sre:worker-verified-26ee32b"
 
 KUBECTL = os.environ.get(
     "FINSTREAM_KUBECTL",

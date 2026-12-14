@@ -65,7 +65,7 @@ def main() -> int:
 
     container = pod["containers"][0]
 
-    if container["image"] != "finstream-ai-sre:worker-candidate":
+    if container["image"] != "finstream-ai-sre:worker-verified-26ee32b":
         raise RuntimeError("Unexpected worker image.")
 
     live = kubectl_json("get", "job", JOB)
