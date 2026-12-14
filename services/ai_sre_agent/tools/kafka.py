@@ -206,8 +206,10 @@ class KafkaDiagnosticTool:
         normalized_topic = self._normalize_topic(topic)
 
         try:
+            # Named-topic metadata requests can trigger automatic
+            # topic creation when enabled on the broker.
+            # Retrieve existing metadata and filter locally instead.
             metadata = self._admin.list_topics(
-                topic=normalized_topic,
                 timeout=self._request_timeout(),
             )
         except (InvestigationCancelled, InvestigationDeadlineExceeded):
