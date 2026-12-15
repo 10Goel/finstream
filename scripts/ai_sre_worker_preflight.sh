@@ -5,7 +5,7 @@ K="${K:-$HOME/.local/bin/kubectl-1.34}"
 
 NAMESPACE="finstream"
 JOB="ai-sre-alert-worker-manual"
-IMAGE="finstream-ai-sre:worker-verified-26ee32b"
+IMAGE="finstream-ai-sre:rc-33d0737dc981"
 
 echo "=== FinStream AI-SRE Worker Preflight ==="
 
@@ -45,16 +45,8 @@ test -z "$pods"
 echo "PASS: No worker pods created"
 
 docker exec finstream-control-plane \
-  crictl images \
-  | awk '
-    $1 == "docker.io/library/finstream-ai-sre" &&
-    $2 == "worker-candidate" {
-        found = 1
-    }
-    END {
-        exit !found
-    }
-  '
+  crictl inspecti "docker.io/library/$IMAGE" \
+  > /dev/null
 
 echo "PASS: Candidate image available in kind"
 

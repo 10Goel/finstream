@@ -85,7 +85,7 @@ def main():
 
     verify(
         "Expected candidate image",
-        container.get("image") == "finstream-ai-sre:worker-candidate",
+        container.get("image") == "finstream-ai-sre:rc-33d0737dc981",
     )
 
     command = container.get("command", [])

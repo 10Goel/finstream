@@ -33,7 +33,7 @@ spec:
 
       containers:
         - name: ai-sre-agent
-          image: finstream-ai-sre:dev
+          image: finstream-ai-sre:rc-33d0737dc981
           imagePullPolicy: IfNotPresent
 
           ports:
