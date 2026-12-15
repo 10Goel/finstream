@@ -12,8 +12,8 @@ Alertmanager, Grafana, and the AI-SRE service.
 
 ## Verified AI-SRE Release
 
-- Release commit: `702318e9184a581d9227917c6a4db6827e8f3fb7`
-- Release image: `finstream-ai-sre:rc-702318e9184a`
+- Release commit: `33d0737dc981895c696ef0a9044e7e1e7fda8226`
+- Release image: `finstream-ai-sre:rc-33d0737dc981`
 - Kubernetes workload: `deployment/ai-sre-agent`
 - Namespace: `finstream`
 - Application port: `8010`
@@ -61,7 +61,7 @@ At the latest documented validation checkpoint:
 - Ruff checks passed
 - Python dependency compatibility passed
 - Locked AI-SRE dependency vulnerability audit passed
-- GitHub Actions CI passed
+- Application-source GitHub Actions CI run `49352148660` passed
 - AI-SRE container build and import smoke tests passed
 
 The Python test suite reported one non-blocking
@@ -161,3 +161,57 @@ remain outstanding.
 
 Further acceptance evidence is recorded in
 [Production Boundary Verification](production-boundary-verification.md).
+
+
+## Final local workload acceptance - 15 December 2026
+
+| Component | Accepted configuration |
+| --- | --- |
+| Application source | `33d0737dc981895c696ef0a9044e7e1e7fda8226` |
+| Workload alignment | `32d05e471eabf82f9b3f01715ff19c90ad310261` |
+| Investigator image | `finstream-ai-sre:rc-33d0737dc981` |
+| Manual worker image | `finstream-ai-sre:rc-33d0737dc981` |
+| Investigator | Running, one Ready replica |
+| Manual worker | Suspended, no worker Pods |
+| Deployments available | 9 of 9 |
+| Original PVC bindings preserved | 3 of 3 |
+| Investigator container restarts | 0 at inspection |
+| Prometheus AI-SRE target | Up, no scrape error |
+
+The investigator health and metrics endpoints returned HTTP 200.
+
+Prometheus successfully scraped the `finstream-ai-sre` target at
+`http://ai-sre-agent:8010/metrics`.
+
+Both SQLite databases passed integrity verification. The original
+backup checksums and isolated restore-rehearsal evidence were preserved.
+
+The final application-table row counts were:
+
+| Database table | Rows |
+| --- | ---: |
+| incident_memories | 0 |
+| alert_archive | 0 |
+| alert_delivery | 3 |
+| alert_identity | 3 |
+| alert_inbox | 3 |
+
+These counts matched the pre-rollout backup baseline.
+
+The suspended worker matched the normalized server-side creation
+preview. Shell preflight, migration safety, runtime safety, execution
+readiness and the worker security audit all passed.
+
+The final worker has not executed a live investigation on this
+release image. Readiness verification does not imply live worker
+execution or autonomous remediation.
+
+The successful application-source CI run was `49352148660`.
+CI for the subsequent configuration and documentation commits is
+a separate acceptance gate.
+
+The earlier December 14 reconciliation record is retained as
+historical evidence. Its pending local workload alignment items
+are superseded by this acceptance record.
+
+Main-branch integration remains deferred until final review.

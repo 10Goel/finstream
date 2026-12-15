@@ -149,7 +149,7 @@ The project includes automated checks for:
 
 The latest locally reported test run completed with:
 
-**1,057 passing tests and one third-party deprecation warning.**
+**1,068 passing tests and one third-party deprecation warning.**
 
 Additional validation includes Ruff, pip dependency compatibility checks, dependency vulnerability auditing, Docker image builds, and GitHub Actions CI.
 
@@ -165,6 +165,11 @@ The repository includes:
 - CI workflow under `.github/workflows/`
 
 Deployment prerequisites and the intended execution sequence should be reviewed before starting the full platform.
+
+The AI-SRE Kubernetes manifests reference the verified local release image
+`finstream-ai-sre:rc-33d0737dc981`. A fresh kind environment must load
+that image before applying these manifests. See the AI-SRE architecture
+and operational status documents for release provenance and safety boundaries.
 
 ## Project Structure
 
@@ -209,6 +214,11 @@ The primary goals are to demonstrate:
 
 Core platform implementation and local deployment have been demonstrated.
 
-AI-SRE release verification and documentation closure are in progress.
+The initial local AI-SRE release has completed controlled workload
+alignment and scoped operational acceptance. The investigator runs the
+verified release image, while the manual alert worker remains suspended.
+
+Final feature-branch CI and main-branch integration are separate
+release gates.
 
 The repository is being prepared for a final engineering review and portfolio publication.

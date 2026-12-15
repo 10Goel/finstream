@@ -385,7 +385,15 @@ The one warning was a Starlette `TestClient` / `httpx` deprecation warning, not 
 
 `.github/workflows/ci.yml` has been extended to audit the locked AI-SRE dependencies, add `ai-sre` to the Docker-build matrix and run a restricted container import smoke check. The supplied GitHub Actions run **#94** for commit `3685fa6` showed all jobs passing, including Python tests, Docker Compose validation, four image builds and the full-stack smoke test.
 
-That CI run applies to its commit; subsequent documentation-only commits were shown locally and should not be represented as having passed the exact same remote run unless checked separately.
+That CI run applies to its historical commit.
+
+The subsequent application-source revision `33d0737dc981895c696ef0a9044e7e1e7fda8226` passed GitHub
+Actions CI run `49352148660`, including dependency audits, regression
+tests, Docker Compose validation, four image builds and the
+full-stack smoke test.
+
+The later workload alignment and documentation revisions require
+their own exact-commit CI acceptance.
 
 ## 13. OCI release and Kubernetes deployment
 
@@ -395,7 +403,7 @@ The AI-SRE Dockerfile uses `python:3.12-slim`, a non-root UID/GID of `10001`, a 
 
 The audited lock was recorded with **39 pinned dependency entries**, and a release image was verified to contain exactly the locked dependency inventory. A lock without hashes is version-pinned but does not by itself guarantee artifact-level supply-chain integrity.
 
-### 13.2 Provenance and local rollout
+### 13.2 Historical release provenance and local rollout
 
 The release image used in the demonstrated rollout was:
 
@@ -408,7 +416,63 @@ The image was built locally, loaded into `kind`, inspected in the node runtime a
 
 The Kubernetes Deployment rolled out successfully, with one Ready Pod, zero restarts in post-rollout checks, a matching release image reference, a valid EndpointSlice on port 8010 and a Bound memory PVC. The worker Job remained suspended. The initial startup-probe connection refusal during rollout was transient; subsequent health and metrics checks returned HTTP 200.
 
-**Versioning rule:** `702318e...` is the provenance of the recorded deployed image. Later Git commits (including CI, operational documentation, preflight and README updates) do not automatically change that already deployed image. Always compare the current deployment, OCI revision and Git HEAD separately before claiming a new deployment.
+**Versioning rule:** `702318e...` is the provenance of the earlier recorded deployment, not the currently accepted release. Later Git commits (including CI, operational documentation, preflight and README updates) do not automatically change that already deployed image. Always compare the current deployment, OCI revision and Git HEAD separately before claiming a new deployment.
+
+### 13.2.1 Accepted local release - 15 December 2026
+
+- Application source revision: `33d0737dc981895c696ef0a9044e7e1e7fda8226`
+- Release image: `finstream-ai-sre:rc-33d0737dc981`
+- Workload alignment revision: `32d05e471eabf82f9b3f01715ff19c90ad310261`
+- Successful application-source CI run: `49352148660`
+- Runtime: Python 3.12
+- Locked dependency entries verified: 39
+
+The image was built from a committed Git archive, inspected locally,
+loaded into kind and verified using node-runtime OCI revision metadata.
+
+The investigator was rolled out using an image-only Deployment change.
+Running source hashes, container security controls, health and metrics
+endpoints, dependency reachability and persistent database integrity
+were verified.
+
+The manual worker was recreated in a suspended state using the same
+accepted image. Its normalized live specification matched the accepted
+server-side preview. All five worker readiness and security gates passed.
+
+The final worker configuration has not executed a live investigation
+using this image. Earlier isolated worker evidence remains historical.
+
+Final operational acceptance confirmed:
+
+- All nine Deployments available.
+- All three original PVC identities and bindings preserved.
+- Investigator health and metrics endpoints returning HTTP 200.
+- Investigator Ready with zero container restarts at inspection.
+- Prometheus target `finstream-ai-sre` healthy.
+- No Prometheus scrape error.
+- Both SQLite databases passing integrity checks.
+- Application-table row counts unchanged from the backup baseline.
+- Manual worker suspended with no worker Pods.
+
+For a fresh local kind environment, the accepted image can be built
+from its original source revision, rather than from the current
+documentation or configuration commit:
+
+```bash
+REV=33d0737dc981895c696ef0a9044e7e1e7fda8226
+IMAGE=finstream-ai-sre:rc-${REV:0:12}
+
+git archive --format=tar "$REV" | docker build --build-arg VCS_REF="$REV" -f docker/ai-sre/Dockerfile -t "$IMAGE" -
+
+kind load docker-image "$IMAGE" --name finstream
+```
+
+A rebuild is not guaranteed to produce a byte-identical image because
+the base image tag and dependency artifacts are not fully digest-pinned.
+Revalidate provenance and dependency security before deploying a rebuild.
+
+The current deployment configuration and the original application
+artifact intentionally have different Git revisions.
 
 ### 13.3 Release safeguards
 

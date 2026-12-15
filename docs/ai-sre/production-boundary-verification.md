@@ -698,3 +698,88 @@ The deployed investigator and configured suspended worker
 images predate the latest Kafka safety correction.
 
 This checkpoint does not authorize merging into main.
+
+
+## Final local release acceptance - 15 December 2026
+
+### Source and artifact provenance
+
+- Application revision: `33d0737dc981895c696ef0a9044e7e1e7fda8226`
+- Accepted image: `finstream-ai-sre:rc-33d0737dc981`
+- Workload alignment revision: `32d05e471eabf82f9b3f01715ff19c90ad310261`
+- Successful application-source CI run: `49352148660`
+
+The development dependency pins for filelock and oauthlib were
+corrected. Local environment, runtime requirements and locked
+AI-SRE dependency audits subsequently reported no known vulnerabilities
+at the recorded audit time.
+
+The local regression suite passed 1,068 tests with one third-party
+Starlette deprecation warning.
+
+### Investigator rollout
+
+- Exact OCI source revision verified.
+- Running hashes for the reasoner, Kafka diagnostic tool and
+  dependency lock matched Git.
+- Python 3.12 and non-root UID/GID 10001 verified.
+- Effective and bounding Linux capabilities were empty.
+- No-new-privileges and read-only root filesystem verified.
+- Health and metrics endpoints returned HTTP 200.
+- All five tested dependency TCP connections succeeded.
+- Kafka metadata retrieval succeeded for existing approved topics.
+- Running containerd image identity matched the verified image.
+- Investigator was Ready with zero restarts at final inspection.
+
+### Worker configuration acceptance
+
+- Same accepted image as the investigator.
+- Dedicated worker ServiceAccount preserved.
+- Suspended Job recreated without observed worker Pods.
+- Normalized live specification matched the accepted preview.
+- All five readiness and security verification gates passed.
+- Tested diagnostic permissions allowed.
+- Tested mutation and Secret-read permissions denied.
+- Manual worker remained suspended throughout acceptance.
+
+### Persistent-state acceptance
+
+- Both SQLite databases backed up using the SQLite backup API.
+- Backup integrity and isolated restore rehearsals passed.
+- Database schema and application-table counts matched the backups
+  during the restore rehearsal.
+- Final live database integrity checks passed.
+- Final live application-table counts matched the backup baseline.
+- All three original PVC identities and volume bindings preserved.
+- Original backup SHA-256 checksums remained valid.
+
+### Final observability and workload acceptance
+
+- All nine FinStream Deployments were available.
+- Investigator health endpoint returned HTTP 200.
+- Investigator metrics endpoint returned HTTP 200.
+- Prometheus target `finstream-ai-sre` reported health `up`.
+- Prometheus reported no scrape error.
+- No manual worker Pods were present.
+
+### Acceptance scope and limitations
+
+The investigator release and suspended worker configuration are
+accepted for the verified local kind environment.
+
+The final worker image has not executed a live investigation as the
+manual Kubernetes Job. Earlier isolated worker and SIGTERM evidence
+must not be confused with new live execution evidence.
+
+Full egress isolation, broker-level write authorization isolation,
+the PostgreSQL statistics privilege exception, live in-flight
+SIGTERM and durable lease-recovery proof remain documented limitations.
+
+Autonomous remediation is not enabled. High availability, production
+cloud deployment and generalized model accuracy are not established.
+
+The previous pending local image provenance, workload alignment
+and post-rollout verification items are superseded by this record.
+
+Final feature-branch CI and main-branch integration remain separate
+release gates. This acceptance does not authorize worker activation.
