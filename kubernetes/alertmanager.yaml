@@ -85,6 +85,10 @@ spec:
             - name: alertmanager-data
               mountPath: /alertmanager
 
+            - name: ai-sre-webhook-auth
+              mountPath: /etc/alertmanager-secrets
+              readOnly: true
+
       volumes:
         - name: alertmanager-config
           configMap:
@@ -92,6 +96,11 @@ spec:
 
         - name: alertmanager-data
           emptyDir: {}
+
+        - name: ai-sre-webhook-auth
+          secret:
+            secretName: ai-sre-webhook-auth
+            defaultMode: 0444
 
 ---
 apiVersion: v1
