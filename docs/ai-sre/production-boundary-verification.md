@@ -781,5 +781,29 @@ cloud deployment and generalized model accuracy are not established.
 The previous pending local image provenance, workload alignment
 and post-rollout verification items are superseded by this record.
 
-Final feature-branch CI and main-branch integration remain separate
-release gates. This acceptance does not authorize worker activation.
+Final feature-branch CI and main-branch integration were separate
+release gates at this checkpoint. This acceptance does not authorize
+worker activation.
+
+## Main-branch integration acceptance - 16 December 2026
+
+The guarded AI-SRE integration was merged through PR #5.
+
+- Accepted feature revision: `60a6d8ffd81e4b17bf6716f379888e3bc5ca346e`.
+- Main merge revision: `15b65a582e6f3a7feac97c4ff1c2f0ed1562c6da`.
+- Main CI run: `49840818287`.
+- Main CI result: all seven jobs successful.
+- Combined feature, pull-request and main CI: 21 successful jobs.
+- Both original merge parents preserved.
+- Accepted feature and merged main Git trees identical.
+- Application build inputs unchanged.
+
+The integration supersedes the earlier pending-merge status.
+Historical acceptance records remain preserved.
+
+The scoped local release acceptance remains applicable.
+No additional production security or live worker execution
+capability is established by merging the repository.
+
+The manual alert worker remains subject to explicit operator
+activation. Autonomous remediation remains disabled.

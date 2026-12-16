@@ -80,11 +80,12 @@ Starlette deprecation warning.
 
 ## Development Status
 
-The project is maintained on the `feature/ai-sre-agent`
-branch pending completion of final documentation and
-acceptance checks.
+The AI-SRE feature branch was integrated into `main`
+through PR #5 on 16 December 2026.
 
-Merging into `main` is intentionally deferred.
+The local investigator and suspended worker retain their
+accepted release image. Integration does not authorize
+worker activation or autonomous remediation.
 
 ## Runtime Restart Investigation — 8 December 2026
 
@@ -214,4 +215,29 @@ The earlier December 14 reconciliation record is retained as
 historical evidence. Its pending local workload alignment items
 are superseded by this acceptance record.
 
-Main-branch integration remains deferred until final review.
+Main-branch integration was pending at this historical
+checkpoint and was completed on 16 December 2026.
+
+## Main-branch integration - 16 December 2026
+
+- Pull request: #5, merged using a merge commit.
+- Application source: `33d0737dc981895c696ef0a9044e7e1e7fda8226`.
+- Accepted feature revision: `60a6d8ffd81e4b17bf6716f379888e3bc5ca346e`.
+- Main merge revision: `15b65a582e6f3a7feac97c4ff1c2f0ed1562c6da`.
+- Feature push CI: `49834610585`, seven successful jobs.
+- Pull-request CI: `49835736556`, seven successful jobs.
+- Main push CI: `49840818287`, seven successful jobs.
+
+The accepted feature tree exactly matched the merged main tree.
+Both merge parents and the original application-source ancestry
+were preserved.
+
+The application build inputs remained unchanged.
+
+The investigator and manual worker continue to reference
+`finstream-ai-sre:rc-33d0737dc981`.
+
+This integration does not authorize worker activation, autonomous
+remediation, or claims of production cloud readiness.
+
+The existing operational limitations remain applicable.
