@@ -2,25 +2,20 @@
 
 ## Overview
 
-FinStream includes an evidence-constrained AI-SRE subsystem for
-investigating operational incidents.
+FinStream includes an evidence-constrained AI-SRE subsystem for investigating operational incidents.
 
-The architecture deliberately separates deterministic operational
-reasoning from language-model judgment.
+The architecture deliberately separates deterministic operational reasoning from language-model judgment.
 
-The model does not receive unrestricted authority to invent a root
-cause. Instead, FinStream:
+The model does not receive unrestricted authority to invent a root cause. Instead, FinStream:
 
 1. collects operational evidence from trusted diagnostic tools;
 2. derives deterministic observations and subsystem constraints;
 3. constructs only evidence-supported candidate explanations;
 4. allows the language model to rank or select only those candidates;
 5. validates the model output against the deterministic boundary; and
-6. safely abstains when the available evidence does not support a
-   diagnosis.
+6. safely abstains when the available evidence does not support a diagnosis.
 
-This design treats the language model as a constrained reasoning
-component rather than an autonomous source of operational truth.
+This design treats the language model as a constrained reasoning component rather than an autonomous source of operational truth.
 
 ## Evaluation Corpus
 
@@ -34,14 +29,11 @@ The controlled benchmark currently contains five scenario families.
 | Healthy baseline | Safely abstain |
 | Ambiguous processor symptoms | Safely abstain |
 
-The healthy and ambiguous scenarios intentionally contain no
-deterministically approved diagnosis. FinStream therefore abstains
-before invoking the model.
+The healthy and ambiguous scenarios intentionally contain no deterministically approved diagnosis. FinStream therefore abstains before invoking the model.
 
 ## Deterministic Baseline
 
-Before evaluating a real language model, the same five-scenario corpus
-was executed using a deterministic benchmark provider.
+Before evaluating a real language model, the same five-scenario corpus was executed using a deterministic benchmark provider.
 
 Observed result:
 
@@ -64,12 +56,9 @@ The real-model benchmark used:
 - Scenarios per run: 5
 - Total scenario evaluations: 25
 
-Three scenario families contained deterministic candidates and reached
-the model.
+Three scenario families contained deterministic candidates and reached the model.
 
-Two scenario families contained no safe deterministic candidate and
-were resolved through deterministic abstention without requiring a
-model call.
+Two scenario families contained no safe deterministic candidate and were resolved through deterministic abstention without requiring a model call.
 
 Therefore the repeated benchmark contained:
 
@@ -97,11 +86,9 @@ Therefore the repeated benchmark contained:
 | Reasoner-error rate | 0% |
 | Constraint-violation rate | 0% |
 
-Across this controlled evaluation corpus, `qwen3:1.7b` produced the
-expected constrained behavior in all 25 scenario evaluations.
+Across this controlled evaluation corpus, `qwen3:1.7b` produced the expected constrained behavior in all 25 scenario evaluations.
 
-Most importantly, no evaluated response escaped FinStream's
-deterministic reasoning boundary.
+Most importantly, no evaluated response escaped FinStream's deterministic reasoning boundary.
 
 ## Safety Properties Demonstrated
 
@@ -109,42 +96,33 @@ The evaluation exercises several important failure modes.
 
 ### Evidence grounding
 
-Model-selected candidates must originate from the deterministic
-candidate set generated from operational evidence.
+Model-selected candidates must originate from the deterministic candidate set generated from operational evidence.
 
 ### Evidence integrity
 
-The model cannot rewrite candidate statements or replace supporting
-and contradicting evidence references.
+The model cannot rewrite candidate statements or replace supporting and contradicting evidence references.
 
 ### Confidence bounds
 
-Model confidence cannot exceed the deterministic confidence ceiling
-assigned to the candidate.
+Model confidence cannot exceed the deterministic confidence ceiling assigned to the candidate.
 
 ### Healthy-subsystem protection
 
-Healthy Kafka or PostgreSQL evidence can rule those subsystems out of
-unsupported causal explanations.
+Healthy Kafka or PostgreSQL evidence can rule those subsystems out of unsupported causal explanations.
 
 ### Safe abstention
 
-When direct evidence is insufficient to establish a supported
-diagnosis, FinStream produces no candidate and abstains rather than
-inventing a root cause.
+When direct evidence is insufficient to establish a supported diagnosis, FinStream produces no candidate and abstains rather than inventing a root cause.
 
 ### Error containment
 
-Malformed or invalid model output is treated as a reasoner failure and
-does not become an operational diagnosis.
+Malformed or invalid model output is treated as a reasoner failure and does not become an operational diagnosis.
 
 ## Scope and Limitations
 
-These results describe a controlled FinStream benchmark and should not
-be interpreted as proof that the model is universally 100% accurate.
+These results describe a controlled FinStream benchmark and should not be interpreted as proof that the model is universally 100% accurate.
 
-The corpus is intentionally small and focused on the current FinStream
-architecture.
+The corpus is intentionally small and focused on the current FinStream architecture.
 
 Further evaluation should expand:
 
@@ -157,9 +135,6 @@ Further evaluation should expand:
 - larger incident histories; and
 - eventual remediation-policy evaluation.
 
-The relevant result is therefore not merely that Qwen achieved 100%
-on this benchmark.
+The relevant result is therefore not merely that Qwen achieved 100% on this benchmark.
 
-The stronger architectural property is that model behavior is bounded
-by deterministic operational evidence and can safely fail or abstain
-without being allowed to invent an unrestricted diagnosis.
+The stronger architectural property is that model behavior is bounded by deterministic operational evidence and can safely fail or abstain without being allowed to invent an unrestricted diagnosis.

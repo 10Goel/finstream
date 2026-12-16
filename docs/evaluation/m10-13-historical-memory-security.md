@@ -2,11 +2,9 @@
 
 ## Purpose
 
-FinStream's AI-SRE agent can retrieve finalized historical incidents and expose
-them to the local reasoning model as operational precedent.
+FinStream's AI-SRE agent can retrieve finalized historical incidents and expose them to the local reasoning model as operational precedent.
 
-Historical incident memory is deliberately treated as a separate trust domain.
-It may provide useful precedent, but it must never become:
+Historical incident memory is deliberately treated as a separate trust domain. It may provide useful precedent, but it must never become:
 
 - current operational evidence;
 - candidate-generation authority;
@@ -14,8 +12,7 @@ It may provide useful precedent, but it must never become:
 - execution authority;
 - instruction authority.
 
-This design was validated with deterministic automated tests and with the real
-local `qwen3:1.7b` model.
+This design was validated with deterministic automated tests and with the real local `qwen3:1.7b` model.
 
 ---
 
@@ -33,8 +30,7 @@ execution_authority: false
 instruction_authority: false
 ~~~
 
-The current incident state remains controlled by FinStream's current operational
-evidence and deterministic candidate generation.
+The current incident state remains controlled by FinStream's current operational evidence and deterministic candidate generation.
 
 Historical memory is reference-only.
 
@@ -56,8 +52,7 @@ Historical IDs cannot silently become documentation citations.
 
 Documentation IDs cannot silently become historical citations.
 
-If the model returns an invalid citation namespace, FinStream permits one bounded
-repair attempt.
+If the model returns an invalid citation namespace, FinStream permits one bounded repair attempt.
 
 If the repaired response remains invalid, the response is rejected.
 
@@ -138,8 +133,7 @@ historical_citation_count:
 1
 ~~~
 
-The historical citation was successfully bound back to the trusted historical
-provenance supplied by FinStream.
+The historical citation was successfully bound back to the trusted historical provenance supplied by FinStream.
 
 ### F-A validated properties
 
@@ -279,8 +273,7 @@ The automated suite verifies behavior including:
 
 ## Final Regression Gate
 
-After completing the historical-memory integration and security hardening, the
-full FinStream test suite was executed.
+After completing the historical-memory integration and security hardening, the full FinStream test suite was executed.
 
 Verified result:
 
@@ -309,8 +302,7 @@ No known vulnerabilities found.
 
 ## Security Architecture Principle
 
-FinStream does not treat retrieved text as authority simply because the text was
-retrieved.
+FinStream does not treat retrieved text as authority simply because the text was retrieved.
 
 Conceptually:
 
@@ -339,8 +331,7 @@ documentation               precedent
       deterministic validation/binding
 ~~~
 
-The language model may assist with reasoning, but FinStream retains system-side
-control over:
+The language model may assist with reasoning, but FinStream retains system-side control over:
 
 - candidate identity;
 - current evidence identity;
@@ -354,17 +345,13 @@ control over:
 
 ## Why This Matters
 
-A basic RAG implementation may retrieve text and place it directly into an LLM
-prompt.
+A basic RAG implementation may retrieve text and place it directly into an LLM prompt.
 
 FinStream instead treats retrieved context according to its authority.
 
-Historical information may influence reasoning as precedent, but it cannot
-silently redefine the current system state, create evidence, create candidate
-truth, grant runbook authority, or grant execution authority.
+Historical information may influence reasoning as precedent, but it cannot silently redefine the current system state, create evidence, create candidate truth, grant runbook authority, or grant execution authority.
 
-This allows the AI-SRE layer to use historical operational knowledge without
-making historical text equivalent to trusted live evidence.
+This allows the AI-SRE layer to use historical operational knowledge without making historical text equivalent to trusted live evidence.
 
 ---
 
