@@ -585,6 +585,9 @@ The prior draft’s `M10.1`–`M10.16` checklist was an early proposed ordering.
 - Controlled local rollout, endpoint checks and retained evidence.
 - CI integration with AI-SRE build/audit/smoke coverage.
 - README and operational-status documentation improvements on the feature branch.
+- Controlled main-branch integration through PR #5 on 16 December 2026.
+- Exact source-tree and merge-parent verification.
+- Successful independent merged-main CI run `49840818287`.
 
 ### 18.2 Further proof and work before calling the system complete
 
@@ -594,7 +597,9 @@ The prior draft’s `M10.1`–`M10.16` checklist was an early proposed ordering.
 - Resolve or document the remaining Starlette/httpx deprecation warning without unsafe package changes.
 - Consider automated documentation validation, release provenance checks, and safe periodic backup integrity testing.
 - Keep the detailed remediation proposal/approval/execution/recovery workflow future-scoped unless separately designed, implemented and tested.
-- Review the full M10 roadmap and evidence before deciding whether to merge `feature/ai-sre-agent` into `main`.
+- Preserve the completed integration review and its documented
+  acceptance scope. Main-branch integration does not establish
+  unrestricted production readiness or worker execution.
 
 ## 19. Definition of success
 

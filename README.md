@@ -218,7 +218,10 @@ The initial local AI-SRE release has completed controlled workload
 alignment and scoped operational acceptance. The investigator runs the
 verified release image, while the manual alert worker remains suspended.
 
-Final feature-branch CI and main-branch integration are separate
-release gates.
+The AI-SRE subsystem was integrated into `main` through PR #5
+on 16 December 2026. Feature, pull-request and merged-main CI
+all completed successfully.
 
-The repository is being prepared for a final engineering review and portfolio publication.
+The core platform is undergoing final release closure. The
+recruiter-facing FinStream Operations Center and portfolio
+presentation are the next development phase.
