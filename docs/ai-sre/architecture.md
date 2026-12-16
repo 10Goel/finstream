@@ -1,10 +1,6 @@
 # FinStream AI-SRE Architecture
 
-**Architecture status:** Implemented investigation platform with guarded manual worker; autonomous remediation is not implemented or verified
-**Documentation updated:** 14 December 2026
-**Repository:** [10Goel/finstream](https://github.com/10Goel/finstream)
-**Working branch at last verification:** `feature/ai-sre-agent`
-**Evidence basis:** Repository paths, terminal outputs, benchmark summaries, and Kubernetes/CI checks supplied during FinStream development. Items not verified directly against the current repository are marked as such.
+**Architecture status:** Implemented investigation platform with guarded manual worker; autonomous remediation is not implemented or verified **Documentation updated:** 14 December 2026 **Repository:** [10Goel/finstream](https://github.com/10Goel/finstream) **Working branch at last verification:** `feature/ai-sre-agent` **Evidence basis:** Repository paths, terminal outputs, benchmark summaries, and Kubernetes/CI checks supplied during FinStream development. Items not verified directly against the current repository are marked as such.
 
 > **Scope statement:** FinStream AI-SRE performs evidence-grounded operational investigation. It is **not** a general-purpose autonomous Kubernetes operator and does **not** currently execute model-selected remediation commands. Its guarded alert-worker Job remains suspended by default. Design proposals in this document must not be mistaken for shipped features.
 
@@ -269,14 +265,9 @@ The application uses the Uvicorn factory entrypoint:
 
 `services.ai_sre_agent.production:create_production_app`
 
-The Kubernetes Deployment obtains the webhook token from
-the `ai-sre-webhook-auth` Secret. The token must never be
-included in logs, documentation, or diagnostic output.
+The Kubernetes Deployment obtains the webhook token from the `ai-sre-webhook-auth` Secret. The token must never be included in logs, documentation, or diagnostic output.
 
-The handler enforces a maximum request body of 1 MiB and
-a maximum batch size of 128 alerts. Invalid payloads are
-rejected, while transient ingestion failures return HTTP
-503 with a Retry-After header.
+The handler enforces a maximum request body of 1 MiB and a maximum batch size of 128 alerts. Invalid payloads are rejected, while transient ingestion failures return HTTP 503 with a Retry-After header.
 
 The route is registered only when an alert webhook token is configured. If the token is absent, the endpoint is not registered. When the route is enabled, the alert handler validates the supplied token using constant-time comparison and rejects unauthorized requests with HTTP 401.
 
@@ -387,13 +378,9 @@ The one warning was a Starlette `TestClient` / `httpx` deprecation warning, not 
 
 That CI run applies to its historical commit.
 
-The subsequent application-source revision `33d0737dc981895c696ef0a9044e7e1e7fda8226` passed GitHub
-Actions CI run `49352148660`, including dependency audits, regression
-tests, Docker Compose validation, four image builds and the
-full-stack smoke test.
+The subsequent application-source revision `33d0737dc981895c696ef0a9044e7e1e7fda8226` passed GitHub Actions CI run `49352148660`, including dependency audits, regression tests, Docker Compose validation, four image builds and the full-stack smoke test.
 
-The later workload alignment and documentation revisions require
-their own exact-commit CI acceptance.
+The later workload alignment and documentation revisions require their own exact-commit CI acceptance.
 
 ## 13. OCI release and Kubernetes deployment
 
@@ -427,20 +414,13 @@ The Kubernetes Deployment rolled out successfully, with one Ready Pod, zero rest
 - Runtime: Python 3.12
 - Locked dependency entries verified: 39
 
-The image was built from a committed Git archive, inspected locally,
-loaded into kind and verified using node-runtime OCI revision metadata.
+The image was built from a committed Git archive, inspected locally, loaded into kind and verified using node-runtime OCI revision metadata.
 
-The investigator was rolled out using an image-only Deployment change.
-Running source hashes, container security controls, health and metrics
-endpoints, dependency reachability and persistent database integrity
-were verified.
+The investigator was rolled out using an image-only Deployment change. Running source hashes, container security controls, health and metrics endpoints, dependency reachability and persistent database integrity were verified.
 
-The manual worker was recreated in a suspended state using the same
-accepted image. Its normalized live specification matched the accepted
-server-side preview. All five worker readiness and security gates passed.
+The manual worker was recreated in a suspended state using the same accepted image. Its normalized live specification matched the accepted server-side preview. All five worker readiness and security gates passed.
 
-The final worker configuration has not executed a live investigation
-using this image. Earlier isolated worker evidence remains historical.
+The final worker configuration has not executed a live investigation using this image. Earlier isolated worker evidence remains historical.
 
 Final operational acceptance confirmed:
 
@@ -454,9 +434,7 @@ Final operational acceptance confirmed:
 - Application-table row counts unchanged from the backup baseline.
 - Manual worker suspended with no worker Pods.
 
-For a fresh local kind environment, the accepted image can be built
-from its original source revision, rather than from the current
-documentation or configuration commit:
+For a fresh local kind environment, the accepted image can be built from its original source revision, rather than from the current documentation or configuration commit:
 
 ```bash
 REV=33d0737dc981895c696ef0a9044e7e1e7fda8226
@@ -467,12 +445,9 @@ git archive --format=tar "$REV" | docker build --build-arg VCS_REF="$REV" -f doc
 kind load docker-image "$IMAGE" --name finstream
 ```
 
-A rebuild is not guaranteed to produce a byte-identical image because
-the base image tag and dependency artifacts are not fully digest-pinned.
-Revalidate provenance and dependency security before deploying a rebuild.
+A rebuild is not guaranteed to produce a byte-identical image because the base image tag and dependency artifacts are not fully digest-pinned. Revalidate provenance and dependency security before deploying a rebuild.
 
-The current deployment configuration and the original application
-artifact intentionally have different Git revisions.
+The current deployment configuration and the original application artifact intentionally have different Git revisions.
 
 ### 13.3 Release safeguards
 
@@ -597,9 +572,7 @@ The prior draft’s `M10.1`–`M10.16` checklist was an early proposed ordering.
 - Resolve or document the remaining Starlette/httpx deprecation warning without unsafe package changes.
 - Consider automated documentation validation, release provenance checks, and safe periodic backup integrity testing.
 - Keep the detailed remediation proposal/approval/execution/recovery workflow future-scoped unless separately designed, implemented and tested.
-- Preserve the completed integration review and its documented
-  acceptance scope. Main-branch integration does not establish
-  unrestricted production readiness or worker execution.
+- Preserve the completed integration review and its documented acceptance scope. Main-branch integration does not establish unrestricted production readiness or worker execution.
 
 ## 19. Definition of success
 

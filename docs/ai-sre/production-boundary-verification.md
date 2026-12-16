@@ -4,9 +4,7 @@ Verification date: 8 December 2026
 
 ## Scope
 
-This verification covers production application composition,
-selected Kubernetes authorization boundaries, deployment
-health, manual worker suspension, and local quality checks.
+This verification covers production application composition, selected Kubernetes authorization boundaries, deployment health, manual worker suspension, and local quality checks.
 
 ## Production composition
 
@@ -16,16 +14,11 @@ The reviewed files are:
 - services/ai_sre_agent/runtime.py
 - services/ai_sre_agent/composition.py
 
-The production factory constructs diagnostic tools,
-evidence retrieval, constrained reasoning, historical
-memory retrieval, observability, and durable alert ingestion.
+The production factory constructs diagnostic tools, evidence retrieval, constrained reasoning, historical memory retrieval, observability, and durable alert ingestion.
 
-No direct construction of a remediation executor or
-write-capable Kubernetes remediation transport was
-observed in these composition files.
+No direct construction of a remediation executor or write-capable Kubernetes remediation transport was observed in these composition files.
 
-This does not establish that every indirect code path
-or external credential has been audited.
+This does not establish that every indirect code path or external credential has been audited.
 
 ## Kubernetes authorization
 
@@ -36,8 +29,7 @@ Service accounts:
 - ai-sre-agent
 - ai-sre-worker
 
-Both service accounts returned "no" for create, update,
-patch, and delete checks on:
+Both service accounts returned "no" for create, update, patch, and delete checks on:
 
 - deployments
 - pods
@@ -48,8 +40,7 @@ This covers 32 tested authorization combinations.
 
 These checks do not constitute an exhaustive RBAC audit.
 
-The investigation Deployment uses the ai-sre-agent
-service account and mounts its service account token.
+The investigation Deployment uses the ai-sre-agent service account and mounts its service account token.
 
 ## Runtime state
 
@@ -59,9 +50,7 @@ service account and mounts its service account token.
 - Kubernetes rollout: successful
 - Manual alert worker Job: suspended
 
-The previously investigated restarts were associated
-with local Kubernetes infrastructure restart evidence.
-The upstream trigger was not conclusively established.
+The previously investigated restarts were associated with local Kubernetes infrastructure restart evidence. The upstream trigger was not conclusively established.
 
 ## Quality verification
 
@@ -72,13 +61,9 @@ The upstream trigger was not conclusively established.
 
 ## Acceptance conclusion
 
-The inspected production composition and tested
-Kubernetes mutation permissions support the intended
-separation between guarded investigation and
-infrastructure remediation.
+The inspected production composition and tested Kubernetes mutation permissions support the intended separation between guarded investigation and infrastructure remediation.
 
-Autonomous remediation has not been established as an
-enabled or verified production capability.
+Autonomous remediation has not been established as an enabled or verified production capability.
 
 ## Outstanding work
 
@@ -91,13 +76,11 @@ enabled or verified production capability.
 
 ## Live RBAC verification — 8 December 2026
 
-The live `kind-finstream` cluster was inspected using
-Kubernetes Role and RoleBinding queries.
+The live `kind-finstream` cluster was inspected using Kubernetes Role and RoleBinding queries.
 
 ### Namespace-scoped diagnostic permissions
 
-Both `ai-sre-diagnostics` and
-`ai-sre-worker-diagnostics` allow only:
+Both `ai-sre-diagnostics` and `ai-sre-worker-diagnostics` allow only:
 
 - `get` on `apps/deployments`
 - `list` on core `pods`
@@ -113,25 +96,19 @@ The live RoleBindings establish:
 - `ai-sre-diagnostics` -> `ai-sre-agent`
 - `ai-sre-worker-diagnostics` -> `ai-sre-worker`
 
-Each binding references its corresponding namespace-scoped
-Role in the `finstream` namespace.
+Each binding references its corresponding namespace-scoped Role in the `finstream` namespace.
 
-The namespace listing contained two Roles and two
-RoleBindings, matching the inspected diagnostic resources.
+The namespace listing contained two Roles and two RoleBindings, matching the inspected diagnostic resources.
 
 ### Authorization results
 
-Previous live authorization checks denied the tested
-create, update, patch and delete operations.
+Previous live authorization checks denied the tested create, update, patch and delete operations.
 
-Additional checks denied the tested Pod execution,
-attachment and port-forward permissions.
+Additional checks denied the tested Pod execution, attachment and port-forward permissions.
 
-Wildcard authorization was not granted to either
-service account.
+Wildcard authorization was not granted to either service account.
 
-No ClusterRoleBinding directly referencing either
-AI-SRE service account was observed in the earlier audit.
+No ClusterRoleBinding directly referencing either AI-SRE service account was observed in the earlier audit.
 
 ### Runtime confirmation
 
@@ -143,26 +120,19 @@ AI-SRE service account was observed in the earlier audit.
 
 ### Verification limits
 
-These results confirm the inspected Kubernetes RBAC
-configuration and tested authorization boundaries.
+These results confirm the inspected Kubernetes RBAC configuration and tested authorization boundaries.
 
-They do not constitute an exhaustive review of external
-credentials, indirect code execution, or every possible
-Kubernetes authorization path.
+They do not constitute an exhaustive review of external credentials, indirect code execution, or every possible Kubernetes authorization path.
 
-No autonomous remediation capability has been enabled
-or verified through these checks.
+No autonomous remediation capability has been enabled or verified through these checks.
 
 ## Live PostgreSQL least-privilege verification — 10 December 2026
 
 ### Verification method
 
-An authenticated PostgreSQL connection was established from
-the running AI-SRE Kubernetes Pod using its configured
-dedicated database credentials.
+An authenticated PostgreSQL connection was established from the running AI-SRE Kubernetes Pod using its configured dedicated database credentials.
 
-The audit used read-only SQL queries to inspect session
-settings, role attributes and effective object privileges.
+The audit used read-only SQL queries to inspect session settings, role attributes and effective object privileges.
 
 ### Verified database identity
 
@@ -190,24 +160,20 @@ settings, role attributes and effective object privileges.
 
 ### Acceptance result
 
-PASS: The tested database and schema creation
-privileges were denied.
+PASS: The tested database and schema creation privileges were denied.
 
-PASS: The tested transaction-table write
-privileges were denied.
+PASS: The tested transaction-table write privileges were denied.
 
 PASS: Transaction-table SELECT was allowed.
 
 PASS: The diagnostic session was read-only.
 
-The live results support the intended database
-least-privilege boundary for the tested operations.
+The live results support the intended database least-privilege boundary for the tested operations.
 
 ### Remaining limitations
 
 - pg_read_all_stats membership requires a necessity review.
-- Other database objects and indirect access paths
-  were not exhaustively audited.
+- Other database objects and indirect access paths were not exhaustively audited.
 - No database privilege changes were performed.
 - No autonomous remediation was enabled.
 
@@ -215,8 +181,7 @@ least-privilege boundary for the tested operations.
 
 ### Kubernetes Secret-read authorization
 
-The following operations were checked against both
-`ai-sre-agent` and `ai-sre-worker` service accounts:
+The following operations were checked against both `ai-sre-agent` and `ai-sre-worker` service accounts:
 
 - get secrets: denied
 - list secrets: denied
@@ -224,12 +189,9 @@ The following operations were checked against both
 
 All six tested authorization checks returned `no`.
 
-This supports the intended least-privilege boundary
-for direct Kubernetes Secret API access.
+This supports the intended least-privilege boundary for direct Kubernetes Secret API access.
 
-It does not establish that credentials injected into
-containers are inaccessible to application processes,
-or exclude indirect access through other identities.
+It does not establish that credentials injected into containers are inaccessible to application processes, or exclude indirect access through other identities.
 
 ### Network exposure
 
@@ -239,11 +201,9 @@ The `ai-sre-agent` Service was verified as:
 - Port: 8010
 - External LoadBalancer IP: none
 
-No NetworkPolicy resources were found in the
-`finstream` namespace.
+No NetworkPolicy resources were found in the `finstream` namespace.
 
-Therefore, Kubernetes NetworkPolicy-based ingress
-and egress isolation has not been established.
+Therefore, Kubernetes NetworkPolicy-based ingress and egress isolation has not been established.
 
 ### Outstanding network security work
 
@@ -254,10 +214,7 @@ and egress isolation has not been established.
 - Test required connectivity and prohibited traffic.
 - Preserve the existing deployment and worker safety controls.
 
-No NetworkPolicy was applied during this audit.
-The manually activated alert worker remains suspended.
-Autonomous remediation remains outside the verified
-production capability.
+No NetworkPolicy was applied during this audit. The manually activated alert worker remains suspended. Autonomous remediation remains outside the verified production capability.
 
 ## Kindnet NetworkPolicy enforcement verification — 10 December 2026
 
@@ -272,17 +229,11 @@ production capability.
 
 ### Verified results
 
-1. Baseline Pod-to-Pod HTTP connectivity succeeded.
-   Exit code: 0.
+1. Baseline Pod-to-Pod HTTP connectivity succeeded. Exit code: 0.
 
-2. A NetworkPolicy selecting the server Pod with empty
-   ingress rules blocked the tested connection.
-   The client timed out with exit code 1.
+2. A NetworkPolicy selecting the server Pod with empty ingress rules blocked the tested connection. The client timed out with exit code 1.
 
-3. Updating the policy to explicitly allow ingress from
-   Pods labeled app=test-client on TCP port 80 restored
-   connectivity.
-   Exit code: 0.
+3. Updating the policy to explicitly allow ingress from Pods labeled app=test-client on TCP port 80 restored connectivity. Exit code: 0.
 
 4. The temporary namespace was deleted after testing.
 
@@ -292,31 +243,24 @@ PASS: Kindnet enforced the tested deny-ingress rule.
 
 PASS: Kindnet enforced the tested selective allow-ingress rule.
 
-The results demonstrate functional ingress enforcement
-in the isolated local test environment.
+The results demonstrate functional ingress enforcement in the isolated local test environment.
 
 ### Limitations
 
 - Egress enforcement has not yet been tested.
 - DNS and external-network behavior were not tested.
 - No NetworkPolicy was applied to the finstream namespace.
-- Production workload connectivity and isolation have
-  not yet been validated.
+- Production workload connectivity and isolation have not yet been validated.
 
-The AI-SRE manual worker remains suspended.
-Autonomous remediation remains outside the verified
-production capability.
+The AI-SRE manual worker remains suspended. Autonomous remediation remains outside the verified production capability.
 
 ## AI-SRE dependency connectivity audit — 10 December 2026
 
 ### Verification scope
 
-Non-mutating connectivity tests were executed from the
-running AI-SRE Kubernetes Deployment in kind-finstream.
+Non-mutating connectivity tests were executed from the running AI-SRE Kubernetes Deployment in kind-finstream.
 
-The tests verified name resolution and TCP connectivity
-for selected internal services, plus HTTP connectivity
-to the configured Ollama model-provider endpoint.
+The tests verified name resolution and TCP connectivity for selected internal services, plus HTTP connectivity to the configured Ollama model-provider endpoint.
 
 ### Internal TCP connectivity
 
@@ -330,21 +274,17 @@ to the configured Ollama model-provider endpoint.
 
 All five TCP connection attempts succeeded.
 
-These checks establish basic network reachability.
-They do not establish complete application-protocol
-functionality or authentication correctness.
+These checks establish basic network reachability. They do not establish complete application-protocol functionality or authentication correctness.
 
 ### Ollama connectivity
 
-The configured FINSTREAM_OLLAMA_URL was used to
-request the Ollama /api/version endpoint.
+The configured FINSTREAM_OLLAMA_URL was used to request the Ollama /api/version endpoint.
 
 - HTTP status: 200
 - Version response: valid JSON with a version string
 - Result: PASS
 
-This confirms HTTP reachability to the model provider.
-Model inference was not exercised by this test.
+This confirms HTTP reachability to the model provider. Model inference was not exercised by this test.
 
 ### Operational safeguards
 
@@ -355,8 +295,7 @@ Model inference was not exercised by this test.
 
 ### Acceptance conclusion
 
-PASS: All tested internal dependency TCP connections
-were successfully established.
+PASS: All tested internal dependency TCP connections were successfully established.
 
 PASS: The configured Ollama HTTP endpoint responded.
 
@@ -364,8 +303,7 @@ PASS: The existing AI-SRE deployment remained healthy.
 
 PASS: Manual worker suspension was preserved.
 
-No production NetworkPolicy was applied, and no
-autonomous remediation capability was enabled.
+No production NetworkPolicy was applied, and no autonomous remediation capability was enabled.
 
 ### Remaining network security work
 
@@ -382,12 +320,10 @@ autonomous remediation capability was enabled.
 - SIGTERM handling is explicitly scoped to worker execution.
 - The previous signal handler is restored on scope exit.
 - SIGTERM uses a BaseException-derived termination signal.
-- The worker does not acknowledge completion or ordinary failure
-  when this termination signal propagates.
+- The worker does not acknowledge completion or ordinary failure when this termination signal propagates.
 - The SIGTERM-aware CLI returns exit code 143.
 - Focused termination and recovery tests passed.
-- Actual Kubernetes in-flight SIGTERM and subsequent lease
-  recovery remain to be integration-tested.
+- Actual Kubernetes in-flight SIGTERM and subsequent lease recovery remain to be integration-tested.
 
 ### Regression verification
 
@@ -409,12 +345,9 @@ autonomous remediation capability was enabled.
 
 ### Outstanding limitations
 
-- The control-plane IP is specific to the local kind cluster
-  and must be reviewed after cluster recreation.
-- End-to-end Alertmanager webhook delivery under the policy
-  remains to be demonstrated.
-- Real in-flight worker termination and lease recovery remain
-  to be integration-tested.
+- The control-plane IP is specific to the local kind cluster and must be reviewed after cluster recreation.
+- End-to-end Alertmanager webhook delivery under the policy remains to be demonstrated.
+- Real in-flight worker termination and lease recovery remain to be integration-tested.
 - No autonomous remediation is authorized.
 - The manual alert worker Job remains suspended.
 - This checkpoint does not authorize merging into main.
@@ -423,32 +356,24 @@ autonomous remediation capability was enabled.
 
 ### Verification
 
-A controlled FinStreamHighAPILatency warning alert was submitted
-to Alertmanager using the supported alert-ingestion flow.
+A controlled FinStreamHighAPILatency warning alert was submitted to Alertmanager using the supported alert-ingestion flow.
 
-The durable AI-SRE inbox subsequently contained a new pending
-incident with the expected normalized alert fields:
+The durable AI-SRE inbox subsequently contained a new pending incident with the expected normalized alert fields:
 
 - Alert name: FinStreamHighAPILatency
 - Status: firing
 - Severity: warning
 - Affected service: api
 
-The incident was created shortly after the synthetic alert
-submission. This provides strong timing and payload correlation,
-although an exact audit-marker match was unavailable.
+The incident was created shortly after the synthetic alert submission. This provides strong timing and payload correlation, although an exact audit-marker match was unavailable.
 
 ### Normalization contract
 
-The normalization implementation accepts an explicit set of
-supported alert types and maps them to approved services and
-severities.
+The normalization implementation accepts an explicit set of supported alert types and maps them to approved services and severities.
 
-The normalized Incident model does not preserve arbitrary
-Alertmanager labels.
+The normalized Incident model does not preserve arbitrary Alertmanager labels.
 
-The synthetic finstream_audit_id label is therefore not retained
-in the serialized durable inbox incident.
+The synthetic finstream_audit_id label is therefore not retained in the serialized durable inbox incident.
 
 Durable deduplication uses the fingerprint and alert start time.
 
@@ -470,23 +395,17 @@ No production normalization or persistence changes were needed.
 
 ### Acceptance
 
-PASS: Supported alert normalization and durable persistence
-were verified within the tested scope.
+PASS: Supported alert normalization and durable persistence were verified within the tested scope.
 
-LIMITATION: Exact synthetic audit-marker retention was not
-available under the existing normalized incident schema.
+LIMITATION: Exact synthetic audit-marker retention was not available under the existing normalized incident schema.
 
-Worker processing and investigation completion were not
-exercised in this checkpoint.
+Worker processing and investigation completion were not exercised in this checkpoint.
 
 ## Kubernetes-initiated SIGTERM acceptance — 12 December 2026
 
-An isolated Pod using the verified AI-SRE worker image
-was created with Python running as PID 1.
+An isolated Pod using the verified AI-SRE worker image was created with Python running as PID 1.
 
-The Pod installed the production SIGTERM shutdown handler.
-Kubernetes Pod deletion was requested with a 30-second
-termination grace period.
+The Pod installed the production SIGTERM shutdown handler. Kubernetes Pod deletion was requested with a 30-second termination grace period.
 
 Captured logs confirmed:
 
@@ -497,29 +416,25 @@ Captured logs confirmed:
 
 The isolated audit Pod was subsequently confirmed absent.
 
-The manually configured worker Job remained suspended.
-No worker Job Pods were created.
+The manually configured worker Job remained suspended. No worker Job Pods were created.
 
 The AI-SRE Deployment rollout remained healthy.
 
-Acceptance: PASS for isolated Kubernetes-initiated
-SIGTERM handling.
+Acceptance: PASS for isolated Kubernetes-initiated SIGTERM handling.
 
 Limitations:
 
 - No production alert investigation was executed.
 - No production worker Job was resumed.
 - No production SQLite lease was modified.
-- Production-shaped shutdown and recovery integration
-  remain outstanding.
+- Production-shaped shutdown and recovery integration remain outstanding.
 - Autonomous remediation remains disabled.
 
 ## Isolated worker E2E and deadline acceptance — 14 December 2026
 
 ### Recorded isolated worker verification
 
-A controlled investigation was executed using the isolated
-worker image:
+A controlled investigation was executed using the isolated worker image:
 
 `finstream-ai-sre:worker-e2e-fixed-69b2cd2`
 
@@ -532,24 +447,19 @@ The recorded acceptance results were:
 - No duplicate claim observed.
 - Production SQLite PVC excluded from the isolated test.
 
-This test demonstrates successful bounded worker execution
-within the isolated acceptance environment.
+This test demonstrates successful bounded worker execution within the isolated acceptance environment.
 
 ### Deadline enforcement
 
-Commit `1820696` introduced deadline enforcement at the
-observed reasoner boundary.
+Commit `1820696` introduced deadline enforcement at the observed reasoner boundary.
 
-Commit `69b2cd2` added multi-source deadline integration
-verification.
+Commit `69b2cd2` added multi-source deadline integration verification.
 
-Commit `21073e1` added regression coverage for durable
-investigation failure persistence.
+Commit `21073e1` added regression coverage for durable investigation failure persistence.
 
 ### Readiness gate alignment
 
-Commit `fdb20b0` aligned the worker readiness gates with
-the previously verified manual worker image.
+Commit `fdb20b0` aligned the worker readiness gates with the previously verified manual worker image.
 
 The latest recorded local validation included:
 
@@ -567,30 +477,24 @@ The subsequently inspected local cluster reported:
 
 - All nine Deployments available.
 - All three persistent volume claims Bound.
-- AI-SRE investigator image:
-  `finstream-ai-sre:rc-702318e9184a`.
-- Manual worker image:
-  `finstream-ai-sre:worker-verified-26ee32b`.
+- AI-SRE investigator image: `finstream-ai-sre:rc-702318e9184a`.
+- Manual worker image: `finstream-ai-sre:worker-verified-26ee32b`.
 - Manual worker Job suspended.
 - No manual worker Pods present.
 
-The isolated deadline-fixed worker image is not the
-currently configured manual worker image.
+The isolated deadline-fixed worker image is not the currently configured manual worker image.
 
 ### Acceptance limitations
 
-- The isolated E2E result does not establish in-flight
-  SIGTERM and durable lease recovery.
-- The investigator and configured manual worker images
-  predate the latest deadline-enforcement fix.
+- The isolated E2E result does not establish in-flight SIGTERM and durable lease recovery.
+- The investigator and configured manual worker images predate the latest deadline-enforcement fix.
 - Final release image reconciliation remains outstanding.
 - Full AI-SRE egress restriction remains outstanding.
 - PostgreSQL statistics privilege review remains open.
 - Remote CI for the latest source revision is pending.
 - Autonomous remediation is not enabled.
 
-The existing Deployment, persistent storage and suspended
-manual worker remain unchanged.
+The existing Deployment, persistent storage and suspended manual worker remain unchanged.
 
 This checkpoint does not authorize merging into main.
 
@@ -598,11 +502,9 @@ This checkpoint does not authorize merging into main.
 
 ### Kubernetes authorization reconciliation
 
-The investigator and manual worker use separate
-ServiceAccounts, Roles and RoleBindings.
+The investigator and manual worker use separate ServiceAccounts, Roles and RoleBindings.
 
-The final authorization matrix included the standard
-service-account groups.
+The final authorization matrix included the standard service-account groups.
 
 Verified results:
 
@@ -610,8 +512,7 @@ Verified results:
 - Prohibited authorization checks: 46/46 denied.
 - Additional unnecessary read checks: 4/4 denied.
 
-The Roles permit Deployment get, Pod and Event list,
-and Pod log get within the FinStream namespace.
+The Roles permit Deployment get, Pod and Event list, and Pod log get within the FinStream namespace.
 
 The Roles do not impose resourceNames restrictions.
 
@@ -630,25 +531,19 @@ Subsequent verification established:
 - Kafka metadata retrieval passed.
 - Both approved Kafka topics existed.
 
-CoreDNS logs contained Kubernetes API connectivity and
-upstream DNS forwarding timeouts.
+CoreDNS logs contained Kubernetes API connectivity and upstream DNS forwarding timeouts.
 
-A shared local infrastructure interruption is a plausible
-contributing factor, but the initiating cause was not proven.
+A shared local infrastructure interruption is a plausible contributing factor, but the initiating cause was not proven.
 
-No infrastructure restart or configuration change was
-required to restore the tested connectivity.
+No infrastructure restart or configuration change was required to restore the tested connectivity.
 
 ### Kafka diagnostic metadata safety
 
-The effective Kafka broker configuration reported
-auto.create.topics.enable=true.
+The effective Kafka broker configuration reported auto.create.topics.enable=true.
 
-Commit `684cfe2` removed named-topic metadata requests
-from the diagnostic topic lookup.
+Commit `684cfe2` removed named-topic metadata requests from the diagnostic topic lookup.
 
-The implementation now retrieves existing metadata and
-filters approved topics locally.
+The implementation now retrieves existing metadata and filters approved topics locally.
 
 Verification:
 
@@ -659,11 +554,9 @@ Verification:
 - Python dependency compatibility passed.
 - Git whitespace validation passed.
 
-This correction eliminates the identified named-topic
-automatic-creation trigger.
+This correction eliminates the identified named-topic automatic-creation trigger.
 
-It does not establish broker-level write authorization
-isolation or a live missing-topic integration test.
+It does not establish broker-level write authorization isolation or a live missing-topic integration test.
 
 ### Initial local release scope
 
@@ -678,24 +571,18 @@ The proposed initial release retains:
 The following limitations remain documented:
 
 - Full egress isolation is deferred.
-- PostgreSQL pg_read_all_stats is retained as a privilege
-  exception for connection-state diagnostics.
-- Live in-flight SIGTERM and durable lease recovery
-  remain unverified.
+- PostgreSQL pg_read_all_stats is retained as a privilege exception for connection-state diagnostics.
+- Live in-flight SIGTERM and durable lease recovery remain unverified.
 - Autonomous remediation is not enabled.
-- High availability and production cloud deployment
-  are outside the initial local release scope.
+- High availability and production cloud deployment are outside the initial local release scope.
 
 ### Acceptance conclusion
 
-PASS: Source-level security and operational acceptance
-within the inspected and tested local release scope.
+PASS: Source-level security and operational acceptance within the inspected and tested local release scope.
 
-PENDING: Remote CI, final image provenance, release
-alignment and post-rollout runtime verification.
+PENDING: Remote CI, final image provenance, release alignment and post-rollout runtime verification.
 
-The deployed investigator and configured suspended worker
-images predate the latest Kafka safety correction.
+The deployed investigator and configured suspended worker images predate the latest Kafka safety correction.
 
 This checkpoint does not authorize merging into main.
 
@@ -709,19 +596,14 @@ This checkpoint does not authorize merging into main.
 - Workload alignment revision: `32d05e471eabf82f9b3f01715ff19c90ad310261`
 - Successful application-source CI run: `49352148660`
 
-The development dependency pins for filelock and oauthlib were
-corrected. Local environment, runtime requirements and locked
-AI-SRE dependency audits subsequently reported no known vulnerabilities
-at the recorded audit time.
+The development dependency pins for filelock and oauthlib were corrected. Local environment, runtime requirements and locked AI-SRE dependency audits subsequently reported no known vulnerabilities at the recorded audit time.
 
-The local regression suite passed 1,068 tests with one third-party
-Starlette deprecation warning.
+The local regression suite passed 1,068 tests with one third-party Starlette deprecation warning.
 
 ### Investigator rollout
 
 - Exact OCI source revision verified.
-- Running hashes for the reasoner, Kafka diagnostic tool and
-  dependency lock matched Git.
+- Running hashes for the reasoner, Kafka diagnostic tool and dependency lock matched Git.
 - Python 3.12 and non-root UID/GID 10001 verified.
 - Effective and bounding Linux capabilities were empty.
 - No-new-privileges and read-only root filesystem verified.
@@ -746,8 +628,7 @@ Starlette deprecation warning.
 
 - Both SQLite databases backed up using the SQLite backup API.
 - Backup integrity and isolated restore rehearsals passed.
-- Database schema and application-table counts matched the backups
-  during the restore rehearsal.
+- Database schema and application-table counts matched the backups during the restore rehearsal.
 - Final live database integrity checks passed.
 - Final live application-table counts matched the backup baseline.
 - All three original PVC identities and volume bindings preserved.
@@ -764,26 +645,17 @@ Starlette deprecation warning.
 
 ### Acceptance scope and limitations
 
-The investigator release and suspended worker configuration are
-accepted for the verified local kind environment.
+The investigator release and suspended worker configuration are accepted for the verified local kind environment.
 
-The final worker image has not executed a live investigation as the
-manual Kubernetes Job. Earlier isolated worker and SIGTERM evidence
-must not be confused with new live execution evidence.
+The final worker image has not executed a live investigation as the manual Kubernetes Job. Earlier isolated worker and SIGTERM evidence must not be confused with new live execution evidence.
 
-Full egress isolation, broker-level write authorization isolation,
-the PostgreSQL statistics privilege exception, live in-flight
-SIGTERM and durable lease-recovery proof remain documented limitations.
+Full egress isolation, broker-level write authorization isolation, the PostgreSQL statistics privilege exception, live in-flight SIGTERM and durable lease-recovery proof remain documented limitations.
 
-Autonomous remediation is not enabled. High availability, production
-cloud deployment and generalized model accuracy are not established.
+Autonomous remediation is not enabled. High availability, production cloud deployment and generalized model accuracy are not established.
 
-The previous pending local image provenance, workload alignment
-and post-rollout verification items are superseded by this record.
+The previous pending local image provenance, workload alignment and post-rollout verification items are superseded by this record.
 
-Final feature-branch CI and main-branch integration were separate
-release gates at this checkpoint. This acceptance does not authorize
-worker activation.
+Final feature-branch CI and main-branch integration were separate release gates at this checkpoint. This acceptance does not authorize worker activation.
 
 ## Main-branch integration acceptance - 16 December 2026
 
@@ -798,12 +670,8 @@ The guarded AI-SRE integration was merged through PR #5.
 - Accepted feature and merged main Git trees identical.
 - Application build inputs unchanged.
 
-The integration supersedes the earlier pending-merge status.
-Historical acceptance records remain preserved.
+The integration supersedes the earlier pending-merge status. Historical acceptance records remain preserved.
 
-The scoped local release acceptance remains applicable.
-No additional production security or live worker execution
-capability is established by merging the repository.
+The scoped local release acceptance remains applicable. No additional production security or live worker execution capability is established by merging the repository.
 
-The manual alert worker remains subject to explicit operator
-activation. Autonomous remediation remains disabled.
+The manual alert worker remains subject to explicit operator activation. Autonomous remediation remains disabled.

@@ -3,12 +3,9 @@
 
 ## Deployment Environment
 
-FinStream is deployed on a local Kubernetes cluster named
-`kind-finstream`.
+FinStream is deployed on a local Kubernetes cluster named `kind-finstream`.
 
-The deployment includes Kafka, PostgreSQL, FastAPI,
-the transaction producer and processor, Prometheus,
-Alertmanager, Grafana, and the AI-SRE service.
+The deployment includes Kafka, PostgreSQL, FastAPI, the transaction producer and processor, Prometheus, Alertmanager, Grafana, and the AI-SRE service.
 
 ## Verified AI-SRE Release
 
@@ -21,22 +18,17 @@ Alertmanager, Grafana, and the AI-SRE service.
 - Deployment strategy: Recreate
 - Persistent storage: `ai-sre-memory-pvc`
 
-The release image was verified using OCI revision metadata,
-container configuration inspection, and Kubernetes rollout checks.
+The release image was verified using OCI revision metadata, container configuration inspection, and Kubernetes rollout checks.
 
 ## Investigation and Worker Boundaries
 
-The AI-SRE deployment uses a dedicated ServiceAccount
-with read-only diagnostic permissions.
+The AI-SRE deployment uses a dedicated ServiceAccount with read-only diagnostic permissions.
 
-The durable alert worker uses a separate ServiceAccount:
-`ai-sre-worker`.
+The durable alert worker uses a separate ServiceAccount: `ai-sre-worker`.
 
 The manual worker Job is intentionally suspended by default.
 
-Worker execution is explicitly initiated and bounded.
-The preflight process verifies Kubernetes context, worker
-configuration, and deployment readiness.
+Worker execution is explicitly initiated and bounded. The preflight process verifies Kubernetes context, worker configuration, and deployment readiness.
 
 Automatic remediation is not enabled by the suspended worker.
 
@@ -47,11 +39,9 @@ The AI-SRE service stores persistent state in SQLite:
 - `/data/history.sqlite3`
 - `/data/alert-inbox.sqlite3`
 
-Both databases were successfully backed up and restored
-during a recovery rehearsal.
+Both databases were successfully backed up and restored during a recovery rehearsal.
 
-SQLite integrity, schema consistency, and application-table
-row counts were checked during the rehearsal.
+SQLite integrity, schema consistency, and application-table row counts were checked during the rehearsal.
 
 ## Validation Evidence
 
@@ -64,61 +54,42 @@ At the latest documented validation checkpoint:
 - Application-source GitHub Actions CI run `49352148660` passed
 - AI-SRE container build and import smoke tests passed
 
-The Python test suite reported one non-blocking
-Starlette deprecation warning.
+The Python test suite reported one non-blocking Starlette deprecation warning.
 
 ## Operational Limitations
 
-- This is a local, production-style engineering project,
-  not a publicly hosted production service.
-- The manual alert worker remains suspended unless
-  explicitly activated.
-- The AI-SRE system does not grant unrestricted shell
-  access or autonomous infrastructure remediation.
-- Model evaluation results apply to controlled test scenarios
-  and must not be presented as universal accuracy guarantees.
+- This is a local, production-style engineering project, not a publicly hosted production service.
+- The manual alert worker remains suspended unless explicitly activated.
+- The AI-SRE system does not grant unrestricted shell access or autonomous infrastructure remediation.
+- Model evaluation results apply to controlled test scenarios and must not be presented as universal accuracy guarantees.
 
 ## Development Status
 
-The AI-SRE feature branch was integrated into `main`
-through PR #5 on 16 December 2026.
+The AI-SRE feature branch was integrated into `main` through PR #5 on 16 December 2026.
 
-The local investigator and suspended worker retain their
-accepted release image. Integration does not authorize
-worker activation or autonomous remediation.
+The local investigator and suspended worker retain their accepted release image. Integration does not authorize worker activation or autonomous remediation.
 
 ## Runtime Restart Investigation — 8 December 2026
 
 ### Observed event
 
-The AI-SRE Pod recorded two historical container restarts.
-The latest termination occurred on 8 December 2026 at
-14:32:36 UTC with exit code 255 and reason `Unknown`.
+The AI-SRE Pod recorded two historical container restarts. The latest termination occurred on 8 December 2026 at 14:32:36 UTC with exit code 255 and reason `Unknown`.
 
 ### Infrastructure evidence
 
-The local kind control-plane container started at
-14:32:31 UTC.
+The local kind control-plane container started at 14:32:31 UTC.
 
-Kubelet initialization began at approximately 14:32:33
-UTC. Initial attempts failed while containerd was
-unavailable or not initialized.
+Kubelet initialization began at approximately 14:32:33 UTC. Initial attempts failed while containerd was unavailable or not initialized.
 
-The Kubernetes API server was temporarily unreachable
-during node startup.
+The Kubernetes API server was temporarily unreachable during node startup.
 
-Multiple FinStream workloads subsequently started at
-approximately 14:32:54–56 UTC.
+Multiple FinStream workloads subsequently started at approximately 14:32:54–56 UTC.
 
 ### Diagnosis
 
-The synchronized application start times and kubelet
-startup evidence strongly support a shared local
-Kubernetes infrastructure restart.
+The synchronized application start times and kubelet startup evidence strongly support a shared local Kubernetes infrastructure restart.
 
-No application-specific fault was established.
-The upstream trigger of the kind-node restart remains
-undetermined.
+No application-specific fault was established. The upstream trigger of the kind-node restart remains undetermined.
 
 ### Recovery verification
 
@@ -130,11 +101,9 @@ undetermined.
 
 ### Operational disposition
 
-No AI-SRE application or resource-limit change is
-required based on this evidence.
+No AI-SRE application or resource-limit change is required based on this evidence.
 
-Preserve existing release configuration and persistent
-storage. Continue normal monitoring.
+Preserve existing release configuration and persistent storage. Continue normal monitoring.
 
 The manual alert worker must remain suspended.
 
@@ -147,21 +116,15 @@ The manual alert worker must remain suspended.
 | Isolated E2E worker | `finstream-ai-sre:worker-e2e-fixed-69b2cd2` |
 | Source revision at acceptance review | `fdb20b0` |
 
-The source repository contains deadline-enforcement and
-readiness-gate changes that postdate the deployed
-investigator release.
+The source repository contains deadline-enforcement and readiness-gate changes that postdate the deployed investigator release.
 
-The isolated E2E worker image must not be represented as
-the currently configured manual worker image.
+The isolated E2E worker image must not be represented as the currently configured manual worker image.
 
-The local cluster reported all nine Deployments available,
-all three PVCs Bound, and no manual worker Pods.
+The local cluster reported all nine Deployments available, all three PVCs Bound, and no manual worker Pods.
 
-Final release image alignment and remote CI verification
-remain outstanding.
+Final release image alignment and remote CI verification remain outstanding.
 
-Further acceptance evidence is recorded in
-[Production Boundary Verification](production-boundary-verification.md).
+Further acceptance evidence is recorded in [Production Boundary Verification](production-boundary-verification.md).
 
 
 ## Final local workload acceptance - 15 December 2026
@@ -181,11 +144,9 @@ Further acceptance evidence is recorded in
 
 The investigator health and metrics endpoints returned HTTP 200.
 
-Prometheus successfully scraped the `finstream-ai-sre` target at
-`http://ai-sre-agent:8010/metrics`.
+Prometheus successfully scraped the `finstream-ai-sre` target at `http://ai-sre-agent:8010/metrics`.
 
-Both SQLite databases passed integrity verification. The original
-backup checksums and isolated restore-rehearsal evidence were preserved.
+Both SQLite databases passed integrity verification. The original backup checksums and isolated restore-rehearsal evidence were preserved.
 
 The final application-table row counts were:
 
@@ -199,24 +160,15 @@ The final application-table row counts were:
 
 These counts matched the pre-rollout backup baseline.
 
-The suspended worker matched the normalized server-side creation
-preview. Shell preflight, migration safety, runtime safety, execution
-readiness and the worker security audit all passed.
+The suspended worker matched the normalized server-side creation preview. Shell preflight, migration safety, runtime safety, execution readiness and the worker security audit all passed.
 
-The final worker has not executed a live investigation on this
-release image. Readiness verification does not imply live worker
-execution or autonomous remediation.
+The final worker has not executed a live investigation on this release image. Readiness verification does not imply live worker execution or autonomous remediation.
 
-The successful application-source CI run was `49352148660`.
-CI for the subsequent configuration and documentation commits is
-a separate acceptance gate.
+The successful application-source CI run was `49352148660`. CI for the subsequent configuration and documentation commits is a separate acceptance gate.
 
-The earlier December 14 reconciliation record is retained as
-historical evidence. Its pending local workload alignment items
-are superseded by this acceptance record.
+The earlier December 14 reconciliation record is retained as historical evidence. Its pending local workload alignment items are superseded by this acceptance record.
 
-Main-branch integration was pending at this historical
-checkpoint and was completed on 16 December 2026.
+Main-branch integration was pending at this historical checkpoint and was completed on 16 December 2026.
 
 ## Main-branch integration - 16 December 2026
 
@@ -228,16 +180,12 @@ checkpoint and was completed on 16 December 2026.
 - Pull-request CI: `49835736556`, seven successful jobs.
 - Main push CI: `49840818287`, seven successful jobs.
 
-The accepted feature tree exactly matched the merged main tree.
-Both merge parents and the original application-source ancestry
-were preserved.
+The accepted feature tree exactly matched the merged main tree. Both merge parents and the original application-source ancestry were preserved.
 
 The application build inputs remained unchanged.
 
-The investigator and manual worker continue to reference
-`finstream-ai-sre:rc-33d0737dc981`.
+The investigator and manual worker continue to reference `finstream-ai-sre:rc-33d0737dc981`.
 
-This integration does not authorize worker activation, autonomous
-remediation, or claims of production cloud readiness.
+This integration does not authorize worker activation, autonomous remediation, or claims of production cloud readiness.
 
 The existing operational limitations remain applicable.

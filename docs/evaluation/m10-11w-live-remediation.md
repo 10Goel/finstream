@@ -9,8 +9,7 @@
 
 ## Scenario
 
-A controlled processor-only failure was injected by stopping the
-processor Python process from the Kubernetes node PID namespace.
+A controlled processor-only failure was injected by stopping the processor Python process from the Kubernetes node PID namespace.
 
 The failure was deliberately constructed so that:
 
@@ -23,8 +22,7 @@ The failure was deliberately constructed so that:
 - the processor pod had not restarted before remediation;
 - the Deployment generation had not changed before remediation.
 
-This created an evidence-grounded workload outage without inventing
-or manually fabricating AI-SRE safety state.
+This created an evidence-grounded workload outage without inventing or manually fabricating AI-SRE safety state.
 
 ## Guarded execution boundary
 
@@ -85,15 +83,8 @@ The model itself did not receive direct Kubernetes mutation authority.
 
 ## Outcome
 
-The processor was restored through the bounded remediation path.
-The old failed processor pod was replaced, the Deployment completed
-its rollout, Prometheus observed the processor target recover, and
-the critical dependencies remained healthy.
+The processor was restored through the bounded remediation path. The old failed processor pod was replaced, the Deployment completed its rollout, Prometheus observed the processor target recover, and the critical dependencies remained healthy.
 
-The final `EXECUTION_VERIFICATION_PASSED` event establishes that a
-successful Kubernetes API response alone was not treated as proof of
-remediation success. Recovery was evaluated separately after the
-mutation.
+The final `EXECUTION_VERIFICATION_PASSED` event establishes that a successful Kubernetes API response alone was not treated as proof of remediation success. Recovery was evaluated separately after the mutation.
 
-This benchmark demonstrates a guarded AI-SRE design in which AI
-reasoning is separated from deterministic execution authority.
+This benchmark demonstrates a guarded AI-SRE design in which AI reasoning is separated from deterministic execution authority.

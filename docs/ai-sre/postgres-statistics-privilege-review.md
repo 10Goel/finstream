@@ -1,8 +1,6 @@
 # FinStream AI-SRE PostgreSQL Statistics Privilege Review
 
-**Review date:** 10 December 2026
-**Environment:** Local kind-finstream cluster
-**Branch:** `feature/ai-sre-agent`
+**Review date:** 10 December 2026 **Environment:** Local kind-finstream cluster **Branch:** `feature/ai-sre-agent`
 
 ## Scope
 
@@ -63,27 +61,18 @@ The `feature/ai-sre-agent` branch is not approved for merging into `main` by thi
 
 ## Initial release disposition — 14 December 2026
 
-Retain pg_read_all_stats for the initial local release
-as a documented privilege exception.
+Retain pg_read_all_stats for the initial local release as a documented privilege exception.
 
-The inspected connection-statistics diagnostic uses
-a predefined aggregate SELECT from pg_stat_activity,
-filtered by the current database and grouped by state.
+The inspected connection-statistics diagnostic uses a predefined aggregate SELECT from pg_stat_activity, filtered by the current database and grouped by state.
 
-The application query does not return individual SQL
-statements or individual session details.
+The application query does not return individual SQL statements or individual session details.
 
-The granted role nevertheless provides broader statistics
-visibility than the application query explicitly requires.
+The granted role nevertheless provides broader statistics visibility than the application query explicitly requires.
 
-Reduced-privilege behavior has not been independently
-validated for cross-role connection-state monitoring.
+Reduced-privilege behavior has not been independently validated for cross-role connection-state monitoring.
 
 No PostgreSQL privileges or diagnostic SQL are changed.
 
-A future isolated evaluation should determine whether
-the broader statistics grant can be removed safely.
+A future isolated evaluation should determine whether the broader statistics grant can be removed safely.
 
-This disposition is limited to the local portfolio release
-and does not constitute production database security
-certification.
+This disposition is limited to the local portfolio release and does not constitute production database security certification.

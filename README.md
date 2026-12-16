@@ -166,10 +166,7 @@ The repository includes:
 
 Deployment prerequisites and the intended execution sequence should be reviewed before starting the full platform.
 
-The AI-SRE Kubernetes manifests reference the verified local release image
-`finstream-ai-sre:rc-33d0737dc981`. A fresh kind environment must load
-that image before applying these manifests. See the AI-SRE architecture
-and operational status documents for release provenance and safety boundaries.
+The AI-SRE Kubernetes manifests reference the verified local release image `finstream-ai-sre:rc-33d0737dc981`. A fresh kind environment must load that image before applying these manifests. See the AI-SRE architecture and operational status documents for release provenance and safety boundaries.
 
 ## Project Structure
 
@@ -214,14 +211,8 @@ The primary goals are to demonstrate:
 
 Core platform implementation and local deployment have been demonstrated.
 
-The initial local AI-SRE release has completed controlled workload
-alignment and scoped operational acceptance. The investigator runs the
-verified release image, while the manual alert worker remains suspended.
+The initial local AI-SRE release has completed controlled workload alignment and scoped operational acceptance. The investigator runs the verified release image, while the manual alert worker remains suspended.
 
-The AI-SRE subsystem was integrated into `main` through PR #5
-on 16 December 2026. Feature, pull-request and merged-main CI
-all completed successfully.
+The AI-SRE subsystem was integrated into `main` through PR #5 on 16 December 2026. Feature, pull-request and merged-main CI all completed successfully.
 
-The core platform is undergoing final release closure. The
-recruiter-facing FinStream Operations Center and portfolio
-presentation are the next development phase.
+The core platform is undergoing final release closure. The recruiter-facing FinStream Operations Center and portfolio presentation are the next development phase.

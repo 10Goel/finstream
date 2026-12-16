@@ -2,9 +2,7 @@
 
 ## Primary Objective
 
-Build a production-style real-time financial transaction
-monitoring platform while developing practical skills in
-data engineering, DevOps, and AI-assisted systems.
+Build a production-style real-time financial transaction monitoring platform while developing practical skills in data engineering, DevOps, and AI-assisted systems.
 
 ## Data Engineering Goals
 
@@ -34,5 +32,4 @@ data engineering, DevOps, and AI-assisted systems.
 
 ## Cost Constraint
 
-The core platform must be runnable locally without requiring
-paid AWS infrastructure.
+The core platform must be runnable locally without requiring paid AWS infrastructure.
