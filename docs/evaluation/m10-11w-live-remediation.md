@@ -2,9 +2,9 @@
 
 ## Benchmark
 
-**Checkpoint:** M10.11W  
-**Date:** 2026-10-23  
-**Environment:** local Kubernetes `kind` cluster  
+**Checkpoint:** M10.11W\
+**Date:** 2026-10-23\
+**Environment:** local Kubernetes `kind` cluster\
 **Target workload:** `finstream/processor`
 
 ## Scenario
